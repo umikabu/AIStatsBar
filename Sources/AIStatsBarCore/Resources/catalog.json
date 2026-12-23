@@ -1,0 +1,1160 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.12.20.1",
+  "updatedAt": "2026-12-20T20:40:00Z",
+  "refreshIntervalDays": 15,
+  "notes": "AIStatsBar v1.0.0 baseline catalog: models, context limits, Dec 2026 API pricing, provider presets, and service status feeds.",
+  "effortSuffixes": [
+    "-xhigh",
+    "-high",
+    "-medium",
+    "-low",
+    "-minimal",
+    "-thinking"
+  ],
+  "claudeCompaction": {
+    "autoCompactBufferTokens": 33000,
+    "default1MAutoCompactWindowTokens": 400000,
+    "standardContextWindowTokens": 200000,
+    "extendedContextWindowTokens": 1000000,
+    "extended1MModelPatterns": [
+      "1m",
+      "claude-opus-4-6",
+      "claude-opus-4-7",
+      "claude-opus-4-8",
+      "claude-opus-5",
+      "claude-opus-6",
+      "claude-sonnet-4-6",
+      "claude-sonnet-4-7",
+      "claude-sonnet-4-8",
+      "claude-sonnet-5",
+      "claude-sonnet-6",
+      "claude-fable-5",
+      "claude-mythos-5"
+    ]
+  },
+  "providerContextDefaults": {
+    "antigravity": {
+      "contextWindowTokens": 1000000,
+      "compactThresholdTokens": 550000
+    },
+    "gemini": {
+      "contextWindowTokens": 1000000,
+      "compactThresholdTokens": 800000
+    },
+    "codex": {
+      "contextWindowTokens": 475000,
+      "compactThresholdTokens": 427500
+    },
+    "default": {
+      "contextWindowTokens": 200000,
+      "compactThresholdTokens": 160000
+    }
+  },
+  "modelContextRules": [
+    {
+      "id": "gemini-family",
+      "matchPatterns": [
+        "gemini"
+      ],
+      "contextWindowTokens": 1000000,
+      "compactThresholdTokens": 800000
+    },
+    {
+      "id": "openai-gpt5-gpt6-codex",
+      "matchPatterns": [
+        "gpt-6",
+        "gpt-5",
+        "codex"
+      ],
+      "contextWindowTokens": 475000,
+      "compactThresholdTokens": 427500
+    },
+    {
+      "id": "openai-gpt4-1",
+      "matchPatterns": [
+        "gpt-4-1",
+        "gpt-4.1"
+      ],
+      "contextWindowTokens": 1047576,
+      "compactThresholdTokens": 838000
+    },
+    {
+      "id": "openai-o-series",
+      "matchPatterns": [
+        "o4-mini",
+        "o3",
+        "o1"
+      ],
+      "contextWindowTokens": 200000,
+      "compactThresholdTokens": 160000
+    },
+    {
+      "id": "kimi-k3-k2",
+      "matchPatterns": [
+        "kimi-k3",
+        "kimi-k2",
+        "moonshot"
+      ],
+      "contextWindowTokens": 256000,
+      "compactThresholdTokens": 204800
+    },
+    {
+      "id": "glm-series",
+      "matchPatterns": [
+        "glm-5",
+        "glm-4"
+      ],
+      "contextWindowTokens": 200000,
+      "compactThresholdTokens": 160000
+    },
+    {
+      "id": "deepseek-series",
+      "matchPatterns": [
+        "deepseek"
+      ],
+      "contextWindowTokens": 128000,
+      "compactThresholdTokens": 102400
+    }
+  ],
+  "modelPricing": [
+    {
+      "id": "claude-fable-5-2",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-fable-5-2",
+        "claude-fable-5"
+      ],
+      "inputPerMillionUSD": 8.0,
+      "outputPerMillionUSD": 40.0,
+      "cacheReadPerMillionUSD": 0.4,
+      "cacheWritePerMillionUSD": 10.0
+    },
+    {
+      "id": "claude-opus-5-5",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-opus-5-5",
+        "claude-opus-5"
+      ],
+      "inputPerMillionUSD": 4.0,
+      "outputPerMillionUSD": 20.0,
+      "cacheReadPerMillionUSD": 0.2,
+      "cacheWritePerMillionUSD": 5.0
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-sonnet-5-5",
+        "claude-sonnet-5"
+      ],
+      "inputPerMillionUSD": 2.0,
+      "outputPerMillionUSD": 10.0,
+      "cacheReadPerMillionUSD": 0.1,
+      "cacheWritePerMillionUSD": 2.5
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-haiku-5-5",
+        "claude-haiku-5"
+      ],
+      "inputPerMillionUSD": 0.1,
+      "outputPerMillionUSD": 0.5,
+      "cacheReadPerMillionUSD": 0.01,
+      "cacheWritePerMillionUSD": 0.125
+    },
+    {
+      "id": "claude-opus-4-6",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-opus-4-6",
+        "claude-opus-4-5"
+      ],
+      "inputPerMillionUSD": 5.0,
+      "outputPerMillionUSD": 25.0,
+      "cacheReadPerMillionUSD": 0.5,
+      "cacheWritePerMillionUSD": 6.25
+    },
+    {
+      "id": "claude-opus-4-1",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-opus-4-1",
+        "claude-opus-4"
+      ],
+      "inputPerMillionUSD": 15.0,
+      "outputPerMillionUSD": 75.0,
+      "cacheReadPerMillionUSD": 1.5,
+      "cacheWritePerMillionUSD": 18.75
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-sonnet-4-6",
+        "claude-sonnet-4-5",
+        "claude-sonnet-4"
+      ],
+      "inputPerMillionUSD": 3.0,
+      "outputPerMillionUSD": 15.0,
+      "cacheReadPerMillionUSD": 0.3,
+      "cacheWritePerMillionUSD": 3.75
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-haiku-4-5"
+      ],
+      "inputPerMillionUSD": 1.0,
+      "outputPerMillionUSD": 5.0,
+      "cacheReadPerMillionUSD": 0.1,
+      "cacheWritePerMillionUSD": 1.25
+    },
+    {
+      "id": "claude-3-5-sonnet",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-3-5-sonnet",
+        "claude-3-7-sonnet"
+      ],
+      "inputPerMillionUSD": 3.0,
+      "outputPerMillionUSD": 15.0,
+      "cacheReadPerMillionUSD": 0.3,
+      "cacheWritePerMillionUSD": 3.75
+    },
+    {
+      "id": "claude-3-5-haiku",
+      "providerID": "claude",
+      "matchPatterns": [
+        "claude-3-5-haiku"
+      ],
+      "inputPerMillionUSD": 0.8,
+      "outputPerMillionUSD": 4.0,
+      "cacheReadPerMillionUSD": 0.08,
+      "cacheWritePerMillionUSD": 1.0
+    },
+    {
+      "id": "gpt-6-2-astra",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-6-2-astra",
+        "gpt-6-astra"
+      ],
+      "inputPerMillionUSD": 8.0,
+      "outputPerMillionUSD": 40.0,
+      "cacheReadPerMillionUSD": 0.4
+    },
+    {
+      "id": "gpt-6-2-sol",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-6-2-sol",
+        "gpt-6-1-sol",
+        "gpt-6-sol"
+      ],
+      "inputPerMillionUSD": 2.0,
+      "outputPerMillionUSD": 10.0,
+      "cacheReadPerMillionUSD": 0.1
+    },
+    {
+      "id": "gpt-6-1-terra",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-6-1-terra",
+        "gpt-6-terra"
+      ],
+      "inputPerMillionUSD": 1.0,
+      "outputPerMillionUSD": 5.0,
+      "cacheReadPerMillionUSD": 0.05
+    },
+    {
+      "id": "gpt-6-luna",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-6-luna"
+      ],
+      "inputPerMillionUSD": 0.1,
+      "outputPerMillionUSD": 0.5,
+      "cacheReadPerMillionUSD": 0.01
+    },
+    {
+      "id": "gpt-5-4",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-4"
+      ],
+      "inputPerMillionUSD": 2.5,
+      "outputPerMillionUSD": 15.0,
+      "cacheReadPerMillionUSD": 0.25
+    },
+    {
+      "id": "gpt-5-3-codex",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-3-codex",
+        "gpt-5-3"
+      ],
+      "inputPerMillionUSD": 1.75,
+      "outputPerMillionUSD": 14.0,
+      "cacheReadPerMillionUSD": 0.18
+    },
+    {
+      "id": "gpt-5-2-codex",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-2-codex",
+        "gpt-5-2"
+      ],
+      "inputPerMillionUSD": 1.75,
+      "outputPerMillionUSD": 14.0,
+      "cacheReadPerMillionUSD": 0.175
+    },
+    {
+      "id": "gpt-5-mini",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-mini"
+      ],
+      "inputPerMillionUSD": 0.25,
+      "outputPerMillionUSD": 2.0,
+      "cacheReadPerMillionUSD": 0.025
+    },
+    {
+      "id": "gpt-5-nano",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-nano"
+      ],
+      "inputPerMillionUSD": 0.05,
+      "outputPerMillionUSD": 0.4,
+      "cacheReadPerMillionUSD": 0.005
+    },
+    {
+      "id": "gpt-5-1",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-1",
+        "gpt-5-codex",
+        "gpt-5"
+      ],
+      "inputPerMillionUSD": 1.25,
+      "outputPerMillionUSD": 10.0,
+      "cacheReadPerMillionUSD": 0.125
+    },
+    {
+      "id": "gpt-4-1-mini",
+      "providerID": "openai",
+      "matchPatterns": [
+        "gpt-4-1-mini"
+      ],
+      "inputPerMillionUSD": 0.4,
+      "outputPerMillionUSD": 1.6,
+      "cacheReadPerMillionUSD": 0.1
+    },
+    {
+      "id": "gpt-4-1",
+      "providerID": "openai",
+      "matchPatterns": [
+        "gpt-4-1"
+      ],
+      "inputPerMillionUSD": 2.0,
+      "outputPerMillionUSD": 8.0,
+      "cacheReadPerMillionUSD": 0.5
+    },
+    {
+      "id": "gpt-4o-mini",
+      "providerID": "openai",
+      "matchPatterns": [
+        "gpt-4o-mini"
+      ],
+      "inputPerMillionUSD": 0.15,
+      "outputPerMillionUSD": 0.6,
+      "cacheReadPerMillionUSD": 0.075
+    },
+    {
+      "id": "gpt-4o",
+      "providerID": "openai",
+      "matchPatterns": [
+        "gpt-4o"
+      ],
+      "inputPerMillionUSD": 2.5,
+      "outputPerMillionUSD": 10.0,
+      "cacheReadPerMillionUSD": 1.25
+    },
+    {
+      "id": "o4-mini",
+      "providerID": "openai",
+      "matchPatterns": [
+        "o4-mini"
+      ],
+      "inputPerMillionUSD": 1.1,
+      "outputPerMillionUSD": 4.4,
+      "cacheReadPerMillionUSD": 0.275
+    },
+    {
+      "id": "o3",
+      "providerID": "openai",
+      "matchPatterns": [
+        "o3"
+      ],
+      "inputPerMillionUSD": 2.0,
+      "outputPerMillionUSD": 8.0,
+      "cacheReadPerMillionUSD": 0.5
+    },
+    {
+      "id": "gemini-4-carbon",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-4-carbon",
+        "gemini-4-argon"
+      ],
+      "inputPerMillionUSD": 4.0,
+      "outputPerMillionUSD": 20.0,
+      "cacheReadPerMillionUSD": 0.2
+    },
+    {
+      "id": "gemini-4-neon",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-4-neon"
+      ],
+      "inputPerMillionUSD": 3.0,
+      "outputPerMillionUSD": 15.0,
+      "cacheReadPerMillionUSD": 0.15
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-4-hydrogen"
+      ],
+      "inputPerMillionUSD": 1.5,
+      "outputPerMillionUSD": 7.5,
+      "cacheReadPerMillionUSD": 0.075
+    },
+    {
+      "id": "gemini-3-8-flash",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-3-8-flash"
+      ],
+      "inputPerMillionUSD": 0.75,
+      "outputPerMillionUSD": 3.75,
+      "cacheReadPerMillionUSD": 0.075
+    },
+    {
+      "id": "gemini-3-1-flash-lite",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-3-1-flash-lite",
+        "gemini-3-flash-lite"
+      ],
+      "inputPerMillionUSD": 0.25,
+      "outputPerMillionUSD": 1.5,
+      "cacheReadPerMillionUSD": 0.025
+    },
+    {
+      "id": "gemini-3-1-pro",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-3-1-pro",
+        "gemini-3-pro"
+      ],
+      "inputPerMillionUSD": 2.0,
+      "outputPerMillionUSD": 12.0,
+      "cacheReadPerMillionUSD": 0.2
+    },
+    {
+      "id": "gemini-2-5-flash-lite",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-2-5-flash-lite"
+      ],
+      "inputPerMillionUSD": 0.1,
+      "outputPerMillionUSD": 0.4,
+      "cacheReadPerMillionUSD": 0.025
+    },
+    {
+      "id": "gemini-2-5-flash",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-2-5-flash"
+      ],
+      "inputPerMillionUSD": 0.3,
+      "outputPerMillionUSD": 2.5,
+      "cacheReadPerMillionUSD": 0.075
+    },
+    {
+      "id": "gemini-2-5-pro",
+      "providerID": "gemini",
+      "matchPatterns": [
+        "gemini-2-5-pro"
+      ],
+      "inputPerMillionUSD": 1.25,
+      "outputPerMillionUSD": 10.0,
+      "cacheReadPerMillionUSD": 0.31
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "providerID": "deepseek",
+      "matchPatterns": [
+        "deepseek-v4-pro"
+      ],
+      "inputPerMillionUSD": 1.32,
+      "outputPerMillionUSD": 3.96,
+      "cacheReadPerMillionUSD": 0.044
+    },
+    {
+      "id": "deepseek-flash",
+      "providerID": "deepseek",
+      "matchPatterns": [
+        "deepseek-flash",
+        "deepseek-v4-1-flash"
+      ],
+      "inputPerMillionUSD": 0.3,
+      "outputPerMillionUSD": 1.2,
+      "cacheReadPerMillionUSD": 0.006
+    },
+    {
+      "id": "deepseek-reasoner",
+      "providerID": "deepseek",
+      "matchPatterns": [
+        "deepseek-reasoner",
+        "deepseek-r1"
+      ],
+      "inputPerMillionUSD": 0.55,
+      "outputPerMillionUSD": 2.19,
+      "cacheReadPerMillionUSD": 0.14
+    },
+    {
+      "id": "deepseek-chat",
+      "providerID": "deepseek",
+      "matchPatterns": [
+        "deepseek-chat",
+        "deepseek-v3"
+      ],
+      "inputPerMillionUSD": 0.27,
+      "outputPerMillionUSD": 1.1,
+      "cacheReadPerMillionUSD": 0.07
+    },
+    {
+      "id": "kimi-k3-1-pro-highspeed",
+      "providerID": "moonshot",
+      "matchPatterns": [
+        "kimi-k3-1-pro-highspeed"
+      ],
+      "inputPerMillionUSD": 4.0,
+      "outputPerMillionUSD": 20.0,
+      "cacheReadPerMillionUSD": 0.2
+    },
+    {
+      "id": "kimi-k3-1-pro",
+      "providerID": "moonshot",
+      "matchPatterns": [
+        "kimi-k3-1-pro"
+      ],
+      "inputPerMillionUSD": 2.0,
+      "outputPerMillionUSD": 10.0,
+      "cacheReadPerMillionUSD": 0.2
+    },
+    {
+      "id": "kimi-k3",
+      "providerID": "moonshot",
+      "matchPatterns": [
+        "kimi-k3"
+      ],
+      "inputPerMillionUSD": 3.0,
+      "outputPerMillionUSD": 15.0,
+      "cacheReadPerMillionUSD": 0.3
+    },
+    {
+      "id": "kimi-k2",
+      "providerID": "moonshot",
+      "matchPatterns": [
+        "kimi-k2-5",
+        "kimi-k2"
+      ],
+      "inputPerMillionUSD": 0.6,
+      "outputPerMillionUSD": 2.5,
+      "cacheReadPerMillionUSD": 0.15
+    },
+    {
+      "id": "glm-5-3-flashx",
+      "providerID": "zai",
+      "matchPatterns": [
+        "glm-5-3-flashx"
+      ],
+      "inputPerMillionUSD": 0.37,
+      "outputPerMillionUSD": 1.25,
+      "cacheReadPerMillionUSD": 0.075
+    },
+    {
+      "id": "glm-5-3-flash",
+      "providerID": "zai",
+      "matchPatterns": [
+        "glm-5-3-flash"
+      ],
+      "inputPerMillionUSD": 0.15,
+      "outputPerMillionUSD": 0.5,
+      "cacheReadPerMillionUSD": 0.03
+    },
+    {
+      "id": "glm-5-4",
+      "providerID": "zai",
+      "matchPatterns": [
+        "glm-5-4",
+        "glm-5-3"
+      ],
+      "inputPerMillionUSD": 1.4,
+      "outputPerMillionUSD": 4.4,
+      "cacheReadPerMillionUSD": 0.26
+    },
+    {
+      "id": "glm-5",
+      "providerID": "zai",
+      "matchPatterns": [
+        "glm-5"
+      ],
+      "inputPerMillionUSD": 1.0,
+      "outputPerMillionUSD": 3.2,
+      "cacheReadPerMillionUSD": 0.2
+    },
+    {
+      "id": "glm-4-flash",
+      "providerID": "zai",
+      "matchPatterns": [
+        "glm-4-7-flash",
+        "glm-4-5-flash"
+      ],
+      "inputPerMillionUSD": 0.0,
+      "outputPerMillionUSD": 0.0,
+      "cacheReadPerMillionUSD": 0.0
+    },
+    {
+      "id": "glm-4-7",
+      "providerID": "zai",
+      "matchPatterns": [
+        "glm-4-7",
+        "glm-4-6",
+        "glm-4-5"
+      ],
+      "inputPerMillionUSD": 0.6,
+      "outputPerMillionUSD": 2.2,
+      "cacheReadPerMillionUSD": 0.11
+    }
+  ],
+  "providerPresets": {
+    "zai": {
+      "providerID": "zai",
+      "endpointURL": "https://api.z.ai/api/monitor/usage/quota/limit",
+      "apiKeyConsoleURL": "https://z.ai/manage-apikey/apikey-list",
+      "authHeaderName": "Authorization",
+      "authPrefix": "Bearer ",
+      "additionalHeaders": {}
+    },
+    "moonshot": {
+      "providerID": "moonshot",
+      "endpointURL": "https://api.moonshot.ai/v1/users/me/balance",
+      "apiKeyConsoleURL": "https://platform.moonshot.ai/console/api-keys",
+      "authHeaderName": "Authorization",
+      "authPrefix": "Bearer ",
+      "additionalHeaders": {}
+    },
+    "openRouter": {
+      "providerID": "openrouter",
+      "endpointURL": "https://openrouter.ai/api/v1/key",
+      "apiKeyConsoleURL": "https://openrouter.ai/settings/keys",
+      "authHeaderName": "Authorization",
+      "authPrefix": "Bearer ",
+      "additionalHeaders": {}
+    },
+    "deepSeek": {
+      "providerID": "deepseek",
+      "endpointURL": "https://api.deepseek.com/user/balance",
+      "apiKeyConsoleURL": "https://platform.deepseek.com/api_keys",
+      "authHeaderName": "Authorization",
+      "authPrefix": "Bearer ",
+      "additionalHeaders": {}
+    },
+    "openAI": {
+      "providerID": "openai",
+      "endpointURL": "https://api.openai.com/v1/models",
+      "apiKeyConsoleURL": "https://platform.openai.com/api-keys",
+      "authHeaderName": "Authorization",
+      "authPrefix": "Bearer ",
+      "additionalHeaders": {}
+    },
+    "anthropic": {
+      "providerID": "anthropic",
+      "endpointURL": "https://api.anthropic.com/v1/models",
+      "apiKeyConsoleURL": "https://console.anthropic.com/settings/keys",
+      "authHeaderName": "x-api-key",
+      "authPrefix": "",
+      "additionalHeaders": {
+        "anthropic-version": "2023-06-01"
+      }
+    }
+  },
+  "providerDisplayNames": {
+    "codex": "Codex",
+    "claude": "Claude",
+    "zai": "Z.AI",
+    "antigravity": "Antigravity",
+    "gemini": "Gemini",
+    "copilot": "Copilot",
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "openrouter": "OpenRouter",
+    "deepseek": "DeepSeek",
+    "kimi": "Kimi Code",
+    "moonshot": "Moonshot / Kimi",
+    "cursor": "Cursor",
+    "windsurf": "Windsurf",
+    "minimax": "MiniMax",
+    "perplexity": "Perplexity",
+    "grok": "Grok",
+    "groq": "Groq",
+    "groqcloud": "Groq",
+    "xai": "xAI",
+    "mistral": "Mistral",
+    "ollama": "Ollama",
+    "huggingface": "Hugging Face",
+    "vercel": "Vercel AI Gateway",
+    "v0": "v0",
+    "alibaba": "Alibaba",
+    "alibabatokenplan": "Alibaba Token Plan",
+    "qwencloud": "Qwen Cloud",
+    "vertexai": "Vertex AI",
+    "bedrock": "AWS Bedrock",
+    "fireworks": "Fireworks",
+    "replicate": "Replicate",
+    "poe": "Poe",
+    "manus": "Manus",
+    "stepfun": "StepFun",
+    "doubao": "Doubao",
+    "notion": "Notion AI",
+    "fal": "fal",
+    "exa": "Exa",
+    "tavily": "Tavily",
+    "elevenlabs": "ElevenLabs",
+    "deepinfra": "DeepInfra",
+    "azureopenai": "Azure OpenAI",
+    "azure-openai": "Azure OpenAI",
+    "zed": "Zed",
+    "warp": "Warp",
+    "jetbrains": "JetBrains AI",
+    "kiro": "Kiro",
+    "kilo": "Kilo",
+    "opencode": "OpenCode",
+    "opencodego": "OpenCode Go",
+    "amp": "Amp",
+    "augment": "Augment",
+    "devin": "Devin",
+    "claudeplatform": "Claude Platform",
+    "coderabbit": "CodeRabbit",
+    "siliconflow": "SiliconFlow",
+    "factory": "Droid"
+  },
+  "serviceStatusFeeds": [
+    {
+      "providerIDs": [
+        "codex",
+        "openai"
+      ],
+      "kind": "incidentIO",
+      "host": "status.openai.com",
+      "pageURL": "https://status.openai.com"
+    },
+    {
+      "providerIDs": [
+        "claude",
+        "anthropic"
+      ],
+      "kind": "statuspageV2",
+      "summaryURL": "https://status.claude.com/api/v2/summary.json",
+      "pageURL": "https://status.claude.com",
+      "excludeNameSubstrings": []
+    },
+    {
+      "providerIDs": [
+        "antigravity"
+      ],
+      "kind": "googleStatusFeeds",
+      "pageURL": "https://status.cloud.google.com",
+      "feeds": [
+        {
+          "feedURL": "https://status.cloud.google.com/incidents.json",
+          "baseURL": "https://status.cloud.google.com/",
+          "products": [
+            {
+              "id": "hZpxrZf6wIdajCN6y30V",
+              "name": "Google Antigravity"
+            },
+            {
+              "id": "Z0FZJAMvEB4j3NbCJs6B",
+              "name": "Vertex Gemini API"
+            },
+            {
+              "id": "deUeOEPYanfJ9w8cpyBJ",
+              "name": "Gemini Code Assist"
+            }
+          ]
+        },
+        {
+          "feedURL": "https://www.google.com/appsstatus/dashboard/incidents.json",
+          "baseURL": "https://www.google.com/appsstatus/dashboard/",
+          "products": [
+            {
+              "id": "npdyhgECDJ6tB66MxXyo",
+              "name": "Gemini"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "providerIDs": [
+        "gemini"
+      ],
+      "kind": "googleStatusFeeds",
+      "pageURL": "https://www.google.com/appsstatus/dashboard/",
+      "feeds": [
+        {
+          "feedURL": "https://www.google.com/appsstatus/dashboard/incidents.json",
+          "baseURL": "https://www.google.com/appsstatus/dashboard/",
+          "products": [
+            {
+              "id": "npdyhgECDJ6tB66MxXyo",
+              "name": "Gemini"
+            },
+            {
+              "id": "sqTm5ZmzCmb66kvyzcNS",
+              "name": "Gemini Notebook"
+            }
+          ]
+        },
+        {
+          "feedURL": "https://status.cloud.google.com/incidents.json",
+          "baseURL": "https://status.cloud.google.com/",
+          "products": [
+            {
+              "id": "Z0FZJAMvEB4j3NbCJs6B",
+              "name": "Vertex Gemini API"
+            },
+            {
+              "id": "deUeOEPYanfJ9w8cpyBJ",
+              "name": "Gemini Code Assist"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "providerIDs": [
+        "vertexai"
+      ],
+      "kind": "googleStatusFeeds",
+      "pageURL": "https://status.cloud.google.com",
+      "feeds": [
+        {
+          "feedURL": "https://status.cloud.google.com/incidents.json",
+          "baseURL": "https://status.cloud.google.com/",
+          "products": [
+            {
+              "id": "Z0FZJAMvEB4j3NbCJs6B",
+              "name": "Vertex Gemini API"
+            },
+            {
+              "id": "sdXM79fz1FS6ekNpu37K",
+              "name": "Vertex AI Online Prediction"
+            },
+            {
+              "id": "s0huLpuA7LiYVMlVc8lv",
+              "name": "Vertex AI Agent Engine"
+            },
+            {
+              "id": "yVW8aiPWipjd3j67XzDL",
+              "name": "Vertex AI Batch Prediction"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "providerIDs": [
+        "zai"
+      ],
+      "kind": "httpEndpointProbes",
+      "pageURL": "https://z.ai",
+      "probes": [
+        {
+          "id": "zai-api",
+          "name": "Z.AI API",
+          "url": "https://api.z.ai"
+        },
+        {
+          "id": "zai-chat",
+          "name": "Z.AI Chat",
+          "url": "https://chat.z.ai"
+        }
+      ]
+    },
+    {
+      "providerIDs": [
+        "copilot"
+      ],
+      "kind": "statuspageV2",
+      "summaryURL": "https://www.githubstatus.com/api/v2/summary.json",
+      "pageURL": "https://www.githubstatus.com",
+      "excludeNameSubstrings": [
+        "Visit www.githubstatus.com"
+      ]
+    },
+    {
+      "providerIDs": [
+        "cursor"
+      ],
+      "kind": "statuspageV2",
+      "summaryURL": "https://status.cursor.com/api/v2/summary.json",
+      "pageURL": "https://status.cursor.com",
+      "excludeNameSubstrings": []
+    },
+    {
+      "providerIDs": [
+        "windsurf"
+      ],
+      "kind": "statuspageV2",
+      "summaryURL": "https://status.windsurf.com/api/v2/summary.json",
+      "pageURL": "https://status.windsurf.com",
+      "excludeNameSubstrings": []
+    },
+    {
+      "providerIDs": [
+        "mistral"
+      ],
+      "kind": "statuspageV2",
+      "summaryURL": "https://status.mistral.ai/api/v2/summary.json",
+      "pageURL": "https://status.mistral.ai",
+      "excludeNameSubstrings": []
+    },
+    {
+      "providerIDs": [
+        "perplexity"
+      ],
+      "kind": "incidentIO",
+      "host": "status.perplexity.com",
+      "pageURL": "https://status.perplexity.com"
+    },
+    {
+      "providerIDs": [
+        "elevenlabs"
+      ],
+      "kind": "incidentIO",
+      "host": "status.elevenlabs.io",
+      "pageURL": "https://status.elevenlabs.io"
+    },
+    {
+      "providerIDs": [
+        "fireworks"
+      ],
+      "kind": "incidentIO",
+      "host": "status.fireworks.ai",
+      "pageURL": "https://status.fireworks.ai"
+    },
+    {
+      "providerIDs": [
+        "notion"
+      ],
+      "kind": "incidentIO",
+      "host": "www.notion-status.com",
+      "pageURL": "https://www.notion-status.com"
+    },
+    {
+      "providerIDs": [
+        "vercel",
+        "v0"
+      ],
+      "kind": "statuspageV2",
+      "summaryURL": "https://www.vercel-status.com/api/v2/summary.json",
+      "pageURL": "https://www.vercel-status.com",
+      "excludeNameSubstrings": []
+    },
+    {
+      "providerIDs": [
+        "moonshot",
+        "kimi"
+      ],
+      "kind": "statuspageV2",
+      "summaryURL": "https://status.moonshot.cn/api/v2/summary.json",
+      "pageURL": "https://status.moonshot.cn",
+      "excludeNameSubstrings": []
+    },
+    {
+      "providerIDs": [
+        "deepseek"
+      ],
+      "kind": "httpEndpointProbes",
+      "pageURL": "https://status.deepseek.com",
+      "probes": [
+        {
+          "id": "deepseek-api",
+          "name": "DeepSeek API",
+          "url": "https://api.deepseek.com"
+        },
+        {
+          "id": "deepseek-chat",
+          "name": "DeepSeek Chat",
+          "url": "https://chat.deepseek.com"
+        }
+      ]
+    },
+    {
+      "providerIDs": [
+        "openrouter"
+      ],
+      "kind": "httpEndpointProbes",
+      "pageURL": "https://status.openrouter.ai",
+      "probes": [
+        {
+          "id": "openrouter-api",
+          "name": "OpenRouter API",
+          "url": "https://openrouter.ai/api/v1/models"
+        }
+      ]
+    },
+    {
+      "providerIDs": [
+        "groq"
+      ],
+      "kind": "httpEndpointProbes",
+      "pageURL": "https://status.groq.com",
+      "probes": [
+        {
+          "id": "groq-api",
+          "name": "Groq API",
+          "url": "https://api.groq.com"
+        }
+      ]
+    },
+    {
+      "providerIDs": [
+        "xai",
+        "grok"
+      ],
+      "kind": "httpEndpointProbes",
+      "pageURL": "https://status.x.ai",
+      "probes": [
+        {
+          "id": "xai-api",
+          "name": "xAI API",
+          "url": "https://api.x.ai"
+        }
+      ]
+    }
+  ],
+  "mcpServerDescriptions": {
+    "figma": "Read Figma designs, tokens, screenshots, and Code Connect mappings",
+    "playwright": "Automate Chromium browsers, inspect snapshots, and run web checks",
+    "xcode": "Bridge Xcode projects, builds, diagnostics, and Apple SDK docs",
+    "xcodebuildmcp": "Build, run, test, and automate Apple simulator and device apps",
+    "maestro": "Run Maestro UI automation flows and inspect mobile view hierarchies",
+    "claude_browser": "Interactive browser control, page inspection, and DOM automation",
+    "claude_code_ios_simulator": "Control iOS Simulator screens, taps, typing, and screenshots",
+    "context-mode": "Sandboxed code execution and FTS5 indexing to save context window",
+    "codebase-memory-mcp": "AST knowledge graph for cross-file symbol, call-path, and architecture search",
+    "rea": "Reverse-engineering toolkit for binaries, mobile packages, and web runtimes",
+    "dart-mcp-server": "Connect Dart and Flutter tooling, hot reload, widget trees, and tests",
+    "node_repl": "Persistent Node.js REPL sandbox for JavaScript evaluation",
+    "computer-use": "Desktop GUI inspection and mouse/keyboard automation",
+    "github": "Manage GitHub repositories, issues, pull requests, and workflows",
+    "linear": "Track Linear issues, projects, cycles, and team workflows",
+    "notion": "Search, read, and update Notion pages and databases",
+    "supabase": "Manage Supabase projects, Postgres schemas, auth, and edge functions",
+    "firebase": "Configure and deploy Firebase projects, Auth, Firestore, and Hosting",
+    "stripe": "Inspect Stripe customers, payments, subscriptions, and webhooks",
+    "cloudflare": "Build and manage Cloudflare Workers, KV, D1, and R2 storage",
+    "vercel": "Manage Vercel deployments, projects, logs, and environment settings",
+    "context7": "Fetch up-to-date library documentation and code examples",
+    "chrome-devtools": "Inspect live pages, console, network requests, and performance in Chrome",
+    "filesystem": "Read, write, search, and manage files in allowed directories",
+    "postgres": "Query and inspect PostgreSQL schemas and read-only SQL tables",
+    "sqlite": "Query and analyze local SQLite databases and schemas",
+    "slack": "Read and post Slack messages, channels, and thread updates",
+    "memory": "Persistent graph memory for storing entities and cross-session notes",
+    "sequential-thinking": "Structured multi-step reasoning and hypothesis verification",
+    "fetch": "Fetch web pages and convert HTML documentation into readable Markdown",
+    "puppeteer": "Headless browser navigation, screenshots, and page evaluation"
+  },
+  "builtInToolDescriptions": {
+    "bash": "Run shell commands in the workspace terminal",
+    "run_command": "Execute a shell command in the workspace",
+    "commandexecution": "Execute a shell command and stream its output",
+    "exec": "Execute a command in a terminal session",
+    "shell": "Run shell commands in an interactive session",
+    "shell_command": "Execute a shell command and capture output",
+    "exec_command": "Start a shell command or interactive PTY session",
+    "local_shell_call": "Run a local shell command in the environment",
+    "write_stdin": "Send keyboard input to a running terminal session",
+    "send_command_input": "Send input or terminate a running background command",
+    "command_status": "Check status and output of a background command",
+    "manage_task": "List, inspect, send input to, or stop background tasks",
+    "read": "Read file contents by line range",
+    "edit": "Make targeted text replacements in a file",
+    "write": "Create or overwrite a file with new contents",
+    "multiedit": "Apply multiple sequential edits to a single file",
+    "notebookedit": "Edit cells in a Jupyter notebook file",
+    "glob": "Find files matching glob path patterns",
+    "grep": "Search file contents with regular expressions",
+    "ls": "List files and directories at a path",
+    "read_file": "Read contents of a local text or media file",
+    "edit_file": "Apply targeted string replacements to an existing file",
+    "write_file": "Create, overwrite, or append content to a file",
+    "replace_file_content": "Replace specific line ranges in a file",
+    "multi_replace_file_content": "Apply multiple non-overlapping edits to a file",
+    "view_file": "Inspect contents of a file in the workspace",
+    "view_file_outline": "List symbols and structure inside a source file",
+    "view_code_item": "Inspect a specific function or class definition",
+    "find_by_name": "Search for files and directories by name or glob",
+    "grep_search": "Search text or regex patterns across workspace files",
+    "list_dir": "List directory entries with sizes and types",
+    "filechange": "Create, update, or delete workspace files",
+    "apply_patch": "Apply structured unified patches to create or edit files",
+    "websearch": "Search the web for live information and references",
+    "webfetch": "Fetch and summarize content from a web URL",
+    "search_web": "Search the web and return summarized results with citations",
+    "read_url_content": "Fetch text content from a public HTTP/HTTPS URL",
+    "web_search": "Search the web for up-to-date answers",
+    "web_fetch": "Retrieve content from an external URL",
+    "fetch_url": "Download and read content from a web URL",
+    "agent": "Delegate a specialized task to a subagent",
+    "task": "Launch an autonomous subagent for multi-step work",
+    "skill": "Load a domain skill's instructions and workflow",
+    "invoke_subagent": "Launch a background subagent for delegated work",
+    "define_subagent": "Register a custom subagent role and system prompt",
+    "send_message": "Send a message to another running agent",
+    "manage_subagents": "List or terminate active subagents",
+    "swarm": "Coordinate parallel worker agents on a shared board",
+    "run_workflow": "Run a Python workflow orchestrating agents and tools",
+    "listagents": "List available subagents and their status",
+    "plan": "Create or update a structured implementation plan",
+    "enter_plan_mode": "Switch to planning mode before editing code",
+    "exit_plan_mode": "Submit a plan and transition to execution mode",
+    "enterplanmode": "Switch to planning mode for complex changes",
+    "exitplanmode": "Finish planning and proceed with implementation",
+    "ask_question": "Ask the user multiple-choice clarifying questions",
+    "askuserquestion": "Prompt the user with structured clarifying options",
+    "todowrite": "Create or update the task checklist",
+    "todoread": "Read the current task checklist",
+    "schedule": "Schedule a one-shot timer or recurring cron trigger",
+    "imageview": "Inspect a local image file visually",
+    "imagegeneration": "Generate or edit images from a text prompt",
+    "search_marketplace": "Search marketplace catalog for plugins and skills",
+    "list_plugin_accounts": "List connected accounts for installed plugins",
+    "list_resources": "List available resources exposed by an MCP server",
+    "read_resource": "Read a specific resource from an MCP server"
+  }
+}

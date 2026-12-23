@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest a new capability, provider integration, or UX improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What capability or workflow would you like AIStatsBar to support?
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Use Case & Motivation
+      description: How would this help your daily AI coding workflow?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical Notes (Optional)
+      description: Relevant CLI flags, local log formats, or official API documentation links.
+    validations:
+      required: false

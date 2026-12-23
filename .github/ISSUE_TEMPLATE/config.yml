@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: AIStatsBar Website & Feature Tour
+    url: https://umikabu.github.io/AIStatsBar
+    about: Browse features, supported providers, and installation instructions.
+  - name: Latest macOS Releases & SHA-256 Checksums
+    url: https://github.com/umikabu/AIStatsBar/releases
+    about: Download signed/checksummed DMG & ZIP archives.
+  - name: Security Vulnerability Reporting
+    url: https://github.com/umikabu/AIStatsBar/security/advisories/new
+    about: Privately report Keychain, OAuth, or local security issues.

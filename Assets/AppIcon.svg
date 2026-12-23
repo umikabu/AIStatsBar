@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Continuous macOS squircle path (824x824 centered in 1024x1024) -->
+    <path id="squirclePath" d="M 383 100 L 641 100 C 873.5 100 924 150.5 924 383 L 924 641 C 924 873.5 873.5 924 641 924 L 383 924 C 150.5 924 100 873.5 100 641 L 100 383 C 100 150.5 150.5 100 383 100 Z"/>
+
+    <clipPath id="squircleClip">
+      <use href="#squirclePath"/>
+    </clipPath>
+
+    <!-- macOS icon elevation shadow -->
+    <filter id="iconShadow" x="-15%" y="-12%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="26" stdDeviation="24" flood-color="#05070B" flood-opacity="0.32"/>
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#05070B" flood-opacity="0.22"/>
+    </filter>
+
+    <!-- Space-black titanium body gradient (#12151C base) -->
+    <linearGradient id="titaniumBase" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#1E232E"/>
+      <stop offset="38%" stop-color="#141820"/>
+      <stop offset="65%" stop-color="#12151C"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+
+    <!-- Subtle anisotropic metallic sheen -->
+    <radialGradient id="titaniumSheen" cx="30%" cy="22%" r="70%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="45%" stop-color="#94A3B8" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.18"/>
+    </radialGradient>
+
+    <!-- Outer squircle chamfer highlight -->
+    <linearGradient id="rimHighlight" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="35%" stop-color="#CBD5E1" stop-opacity="0.08"/>
+      <stop offset="70%" stop-color="#000000" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#475569" stop-opacity="0.15"/>
+    </linearGradient>
+
+    <!-- Fine horizontal brushed-titanium texture -->
+    <filter id="brushedMetal" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.72" numOctaves="3" seed="11" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise" result="grayNoise"/>
+      <feComponentTransfer in="grayNoise">
+        <feFuncA type="linear" slope="0.075"/>
+      </feComponentTransfer>
+    </filter>
+
+    <!-- Micro-machined circular bezel gradients -->
+    <linearGradient id="bevelOuter" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#07090D"/>
+      <stop offset="50%" stop-color="#171C26"/>
+      <stop offset="100%" stop-color="#364054"/>
+    </linearGradient>
+
+    <linearGradient id="bevelInner" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#2F384A"/>
+      <stop offset="45%" stop-color="#141821"/>
+      <stop offset="100%" stop-color="#080A0E"/>
+    </linearGradient>
+
+    <!-- Center machined titanium cap -->
+    <radialGradient id="centerHub" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#1B202B"/>
+      <stop offset="70%" stop-color="#11141B"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </radialGradient>
+
+    <!-- Luminous arc glows -->
+    <filter id="cyanGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="11" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="greenGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="tipGlow" x="-120%" y="-120%" width="340%" height="340%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Subtle dimensional sheen across the arcs -->
+    <linearGradient id="cyanArcGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="50%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#0891B2"/>
+    </linearGradient>
+
+    <linearGradient id="greenArcGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="55%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#16A34A"/>
+    </linearGradient>
+  </defs>
+
+  <!-- macOS Squircle Base with Drop Shadow -->
+  <g filter="url(#iconShadow)">
+    <use href="#squirclePath" fill="url(#titaniumBase)"/>
+  </g>
+
+  <!-- Clipped Surface Details -->
+  <g clip-path="url(#squircleClip)">
+    <!-- Brushed titanium grain -->
+    <rect x="100" y="100" width="824" height="824" fill="#FFFFFF" filter="url(#brushedMetal)"/>
+    <!-- Metallic lighting sheen -->
+    <rect x="100" y="100" width="824" height="824" fill="url(#titaniumSheen)"/>
+
+    <!-- Micro-machined circular bezel -->
+    <circle cx="512" cy="512" r="356" fill="none" stroke="url(#bevelOuter)" stroke-width="14"/>
+    <circle cx="512" cy="512" r="344" fill="none" stroke="url(#bevelInner)" stroke-width="8"/>
+    <circle cx="512" cy="512" r="339" fill="#0F1218" fill-opacity="0.55"/>
+
+    <!-- Fine concentric lathe grooves -->
+    <circle cx="512" cy="512" r="302" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1.5"/>
+    <circle cx="512" cy="512" r="276" fill="none" stroke="#000000" stroke-opacity="0.35" stroke-width="1.5"/>
+
+    <!-- Subtle radial dial tick marks (60 minor + 12 major, Apple Watch Ultra style) -->
+    <g transform="rotate(-90 512 512)">
+      <!-- 60 minor ticks (C = 2010.6193 at r=320) -->
+      <circle cx="512" cy="512" r="320" fill="none"
+              stroke="#525E75" stroke-opacity="0.55" stroke-width="12"
+              stroke-dasharray="2.2 31.31032" stroke-dashoffset="1.1"/>
+      <!-- 12 major ticks -->
+      <circle cx="512" cy="512" r="318" fill="none"
+              stroke="#8B98B0" stroke-opacity="0.72" stroke-width="18"
+              stroke-dasharray="3.4 164.1516" stroke-dashoffset="1.7"/>
+    </g>
+
+    <!-- Recessed milled tracks for both indicator arcs -->
+    <g>
+      <!-- Outer track (r=236) -->
+      <circle cx="512" cy="512" r="236" fill="none" stroke="#080A0E" stroke-width="52"/>
+      <circle cx="512" cy="512" r="236" fill="none" stroke="#181E29" stroke-width="46" stroke-opacity="0.65"/>
+      <circle cx="512" cy="512" r="262" fill="none" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="1.5"/>
+      <circle cx="512" cy="512" r="210" fill="none" stroke="#000000" stroke-opacity="0.45" stroke-width="1.5"/>
+
+      <!-- Inner track (r=152) -->
+      <circle cx="512" cy="512" r="152" fill="none" stroke="#080A0E" stroke-width="52"/>
+      <circle cx="512" cy="512" r="152" fill="none" stroke="#181E29" stroke-width="46" stroke-opacity="0.65"/>
+      <circle cx="512" cy="512" r="178" fill="none" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="1.5"/>
+      <circle cx="512" cy="512" r="126" fill="none" stroke="#000000" stroke-opacity="0.45" stroke-width="1.5"/>
+    </g>
+
+    <!-- Central machined titanium hub -->
+    <circle cx="512" cy="512" r="110" fill="url(#centerHub)"/>
+    <circle cx="512" cy="512" r="109" fill="none" stroke="url(#bevelInner)" stroke-width="2"/>
+    <circle cx="512" cy="512" r="10" fill="#1F2633" stroke="#364154" stroke-width="1.5"/>
+
+    <!-- OUTER LUMINOUS ARC: #06B6D4, 78% full (C = 1482.8317 -> 1156.6087) -->
+    <g transform="rotate(-90 512 512)">
+      <!-- Ambient under-glow -->
+      <circle cx="512" cy="512" r="236" fill="none"
+              stroke="#06B6D4" stroke-opacity="0.38" stroke-width="48" stroke-linecap="round"
+              stroke-dasharray="1156.6087 1482.8317" filter="url(#cyanGlow)"/>
+      <!-- Crisp luminous body -->
+      <circle cx="512" cy="512" r="236" fill="none"
+              stroke="url(#cyanArcGrad)" stroke-width="46" stroke-linecap="round"
+              stroke-dasharray="1156.6087 1482.8317"/>
+      <!-- Subtle specular core highlight -->
+      <circle cx="512" cy="512" r="236" fill="none"
+              stroke="#A5F3FC" stroke-opacity="0.22" stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="1156.6087 1482.8317"/>
+    </g>
+
+    <!-- Outer arc leading-tip glowing dot (at 280.8° clockwise from 12 o'clock) -->
+    <circle cx="280.18" cy="467.78" r="13" fill="#67E8F9" fill-opacity="0.55" filter="url(#tipGlow)"/>
+    <circle cx="280.18" cy="467.78" r="6.5" fill="#ECFEFF"/>
+
+    <!-- INNER LUMINOUS ARC: #22C55E, 52% full (C = 955.0442 -> 496.6230) -->
+    <g transform="rotate(-90 512 512)">
+      <!-- Ambient under-glow -->
+      <circle cx="512" cy="512" r="152" fill="none"
+              stroke="#22C55E" stroke-opacity="0.38" stroke-width="48" stroke-linecap="round"
+              stroke-dasharray="496.6230 955.0442" filter="url(#greenGlow)"/>
+      <!-- Crisp luminous body -->
+      <circle cx="512" cy="512" r="152" fill="none"
+              stroke="url(#greenArcGrad)" stroke-width="46" stroke-linecap="round"
+              stroke-dasharray="496.6230 955.0442"/>
+      <!-- Subtle specular core highlight -->
+      <circle cx="512" cy="512" r="152" fill="none"
+              stroke="#BBF7D0" stroke-opacity="0.22" stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="496.6230 955.0442"/>
+    </g>
+
+    <!-- Inner arc leading-tip glowing dot (at 187.2° clockwise from 12 o'clock) -->
+    <circle cx="492.95" cy="662.80" r="13" fill="#86EFAC" fill-opacity="0.55" filter="url(#tipGlow)"/>
+    <circle cx="492.95" cy="662.80" r="6.5" fill="#F0FDF4"/>
+
+    <!-- Inner squircle metallic rim bevel -->
+    <use href="#squirclePath" fill="none" stroke="url(#rimHighlight)" stroke-width="5"/>
+  </g>
+</svg>

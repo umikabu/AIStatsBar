@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Parametric Catalog
+        run: python3 Scripts/validate-catalog.py
+
+      - name: Run Unit Tests
+        run: swift test
+
+      - name: Release Build Check
+        run: swift build -c release -Xswiftc -Osize -Xlinker -dead_strip

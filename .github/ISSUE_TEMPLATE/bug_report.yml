@@ -1,0 +1,54 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in AIStatsBar
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Remember **never** to paste API keys, OAuth tokens, or private transcripts here.
+  - type: input
+    id: version
+    attributes:
+      label: AIStatsBar Version
+      description: Found in Settings → About (e.g. 1.0.2)
+      placeholder: "1.0.2"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS Version & Architecture
+      placeholder: "macOS 15.3 (Apple Silicon M3)"
+    validations:
+      required: true
+  - type: checkboxes
+    id: providers
+    attributes:
+      label: Affected Area
+      options:
+        - label: Quota Rings / Adapter
+        - label: Menu Bar Strip / Icon
+        - label: Active Session Context
+        - label: Cost & Conversation Analytics
+        - label: MCP & Built-in Tools Hub
+        - label: Source Control Hub & DAG
+        - label: Service Status Feeds
+        - label: Multi-Account / OAuth / Keychain
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the expected behavior and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open AIStatsBar popover...
+        2. Hover over...
+        3. Observe...
+    validations:
+      required: false

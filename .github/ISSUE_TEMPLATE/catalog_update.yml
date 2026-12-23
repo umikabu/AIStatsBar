@@ -1,0 +1,28 @@
+name: Catalog Update (Models / Pricing / Status Feeds)
+description: Request additions or updates to Sources/AIStatsBarCore/Resources/catalog.json
+title: "[Catalog]: "
+labels: ["catalog"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        AIStatsBar ships non-feature model limits, `$/1M` pricing, provider presets, and service status URLs in `Sources/AIStatsBarCore/Resources/catalog.json` (synced via 15-day OTA).
+  - type: dropdown
+    id: category
+    attributes:
+      label: Catalog Section
+      options:
+        - Model Pricing ($/1M)
+        - Model Context Window / Auto-Compact Rules
+        - Provider API Preset
+        - Service Status Feed
+        - MCP / Built-in Tool Description
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Exact Model IDs / Endpoints / Values
+      description: Include official provider documentation or pricing page URLs (primary sources only).
+    validations:
+      required: true

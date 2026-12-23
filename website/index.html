@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AIStatsBar — Every AI quota, context window &amp; spend signal, in your menu bar</title>
+    <meta
+      name="description"
+      content="Native macOS 14+ menu bar utility by umikabu for tracking AI provider quotas, live context windows, spend analytics, MCP tools, Git branch DAGs, and service status."
+    />
+    <meta name="theme-color" content="#05070b" />
+    <meta property="og:title" content="AIStatsBar by umikabu" />
+    <meta
+      property="og:description"
+      content="Every AI coding quota, live context window, spend chart, MCP tool, and Git branch DAG — directly in your macOS menu bar."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://umikabu.github.io/AIStatsBar/" />
+    <meta property="og:image" content="https://umikabu.github.io/AIStatsBar/assets/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://umikabu.github.io/AIStatsBar/assets/social-preview.png" />
+    <link rel="icon" type="image/png" href="./assets/app-icon.png" />
+    <link rel="apple-touch-icon" href="./assets/app-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (() => {
+        try {
+          const queryTheme = new URLSearchParams(location.search).get('theme');
+          const stored = localStorage.getItem('aistatsbar-theme') || 'system';
+          const pref = queryTheme === 'light' || queryTheme === 'dark' ? queryTheme : stored;
+          const resolved =
+            pref === 'light' || pref === 'dark'
+              ? pref
+              : window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark';
+          document.documentElement.dataset.themePref = pref;
+          document.documentElement.dataset.theme = resolved;
+        } catch (_) {
+          document.documentElement.dataset.themePref = 'system';
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#top" class="brand-link" aria-label="AIStatsBar home">
+          <img src="./assets/app-icon.png" alt="AIStatsBar icon" class="brand-icon" width="32" height="32" />
+          <span class="brand-text">
+            <strong>AIStatsBar</strong>
+            <span class="brand-by">by umikabu</span>
+          </span>
+        </a>
+
+        <nav class="header-nav" aria-label="Primary navigation">
+          <a href="#features">Features</a>
+          <a href="#providers">Providers</a>
+          <a href="#install">Install</a>
+          <a href="#architecture">Security</a>
+          <a href="https://github.com/umikabu/AIStatsBar" class="github-nav-link" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .8a11.4 11.4 0 0 0-3.6 22.2c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.1 1.2a10.8 10.8 0 0 1 5.7 0C16.9 4.7 18 5 18 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.4 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.4 11.4 0 0 0 12 .8Z" />
+            </svg>
+            <span>Source</span>
+            <span class="star-pill" id="github-stars" hidden></span>
+          </a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-label="Toggle color theme"
+            title="Switch theme (System / Light / Dark)"
+          >
+            <svg data-theme-icon="system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="20" height="14" x="2" y="3" rx="2" />
+              <line x1="8" x2="16" y1="21" y2="21" />
+              <line x1="12" x2="12" y1="17" y2="21" />
+            </svg>
+            <svg data-theme-icon="light" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg data-theme-icon="dark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+            </svg>
+          </button>
+
+          <a
+            href="https://github.com/umikabu/AIStatsBar/releases/latest"
+            class="download-pill"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.78-.96 2.84 1.04.08 2.08-.52 2.72-1.3z" />
+            </svg>
+            <span>Download</span>
+            <span class="version-chip" data-latest-version>v1.0.2</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero-section">
+        <div class="hero-ambient" aria-hidden="true"></div>
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow-pill reveal" style="--delay: 0ms">
+              <span class="live-dot"></span>
+              <span>macOS 14+ · Apple Silicon · Swift 6 · Zero Telemetry</span>
+            </div>
+
+            <h1 class="hero-title reveal" style="--delay: 50ms">
+              Every AI coding limit, live context &amp; spend signal, in your menu bar.
+            </h1>
+
+            <p class="hero-lead reveal" style="--delay: 100ms">
+              Track <strong>Antigravity</strong>, <strong>Claude</strong>, <strong>Codex</strong>, <strong>Z.AI</strong>, and <strong>115+ providers</strong> with concentric double rings, sustainable pace ticks, 30-day spend analytics, MCP tool telemetry, and a Git branch DAG — built with Apple-native Liquid Glass.
+            </p>
+
+            <div class="hero-cta-row reveal" style="--delay: 150ms">
+              <a
+                href="https://github.com/umikabu/AIStatsBar/releases/latest"
+                class="btn-primary"
+                target="_blank"
+                rel="noopener"
+              >
+                <span>Download macOS DMG</span>
+                <span class="btn-meta" data-latest-version>v1.0.2</span>
+              </a>
+              <a
+                href="https://github.com/umikabu/AIStatsBar"
+                class="btn-secondary"
+                target="_blank"
+                rel="noopener"
+              >
+                View on GitHub
+              </a>
+            </div>
+
+            <div class="terminal-box reveal" style="--delay: 200ms" id="install">
+              <div class="terminal-tabs" role="tablist" aria-label="Install commands">
+                <button class="term-tab is-active" role="tab" aria-selected="true" data-cmd-tab="source">Build from Source</button>
+                <button class="term-tab" role="tab" aria-selected="false" data-cmd-tab="verify">Verify SHA-256</button>
+                <button class="term-tab" role="tab" aria-selected="false" data-cmd-tab="cli">Diagnostics CLI</button>
+                <button class="term-tab" role="tab" aria-selected="false" data-cmd-tab="cask">Homebrew</button>
+              </div>
+              <div class="terminal-command-row">
+                <code id="terminal-command-text">git clone https://github.com/umikabu/AIStatsBar.git && cd AIStatsBar && ./Scripts/build-app.sh</code>
+                <button class="copy-btn" id="copy-command-btn" type="button" aria-label="Copy command">
+                  <span id="copy-btn-label">Copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-stage reveal" style="--delay: 120ms">
+            <div class="mac-backdrop">
+              <div class="mac-menubar" aria-label="Simulated macOS Menu Bar">
+                <div class="mac-menubar-left">
+                  <svg class="mac-apple-glyph" width="12" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.78-.96 2.84 1.04.08 2.08-.52 2.72-1.3z" />
+                  </svg>
+                  <span class="mac-menu-app">AIStatsBar</span>
+                </div>
+                <div class="mac-menubar-right">
+                  <div class="menubar-strip-highlight">
+                    <img
+                      id="menubar-strip-img"
+                      src="./assets/screenshots/menubar-strip-dark.png"
+                      alt="AIStatsBar multi-provider 5h limit strip in macOS menu bar"
+                      class="menubar-strip-img"
+                    />
+                  </div>
+                  <span class="mac-clock">Wed 23:48</span>
+                </div>
+              </div>
+
+              <div class="stage-switcher" role="tablist" aria-label="App view selector">
+                <button class="stage-pill is-active" role="tab" aria-selected="true" data-stage-view="popover">All Quotas</button>
+                <button class="stage-pill" role="tab" aria-selected="false" data-stage-view="cost">Cost Analytics</button>
+                <button class="stage-pill" role="tab" aria-selected="false" data-stage-view="mcp">MCP &amp; Tools</button>
+                <button class="stage-pill" role="tab" aria-selected="false" data-stage-view="git">Source Control DAG</button>
+              </div>
+
+              <div class="popover-frame-wrap">
+                <img
+                  id="stage-preview-img"
+                  src="./assets/screenshots/popover-all-dark.png"
+                  alt="AIStatsBar menu bar popover screenshot"
+                  class="stage-preview-img"
+                />
+              </div>
+
+              <p class="stage-caption" id="stage-caption">
+                Concentric weekly/5h rings, sustainable pace ticks, live active sessions, and multi-account switcher pills.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" id="features">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-eyebrow">Precision Visibility</p>
+            <h2>Built for developers running parallel AI coding sessions.</h2>
+            <p class="section-sub">
+              Stop guessing when a 5-hour rate limit resets, how close a 1M context window is to auto-compaction, or which model is driving monthly spend.
+            </p>
+          </div>
+
+          <div class="highlights-grid">
+            <article class="highlight-card">
+              <div class="highlight-accent cyan"></div>
+              <h3>Concentric Rings &amp; Pace Ticks</h3>
+              <p>
+                Outer cyan ring tracks weekly quota; inner green ring tracks 5-hour session limits. Each bar overlays a sustainable pace marker showing % reserve or deficit plus linear run-out ETA.
+              </p>
+            </article>
+            <article class="highlight-card">
+              <div class="highlight-accent emerald"></div>
+              <h3>Live Context &amp; Subagents</h3>
+              <p>
+                Scans local transcripts every 10s across Claude, Antigravity, Codex, Copilot, OpenCode, and Gemini CLI — tracking tokens until auto-compact and active child subagents.
+              </p>
+            </article>
+            <article class="highlight-card">
+              <div class="highlight-accent violet"></div>
+              <h3>Multi-Account Easy Switch</h3>
+              <p>
+                Connect Personal, Work, or Team accounts via CodexBar token accounts, isolated <code>CLAUDE_CONFIG_DIR</code> / <code>CODEX_HOME</code> profiles, or Keychain keys — switch inline with one click.
+              </p>
+            </article>
+            <article class="highlight-card">
+              <div class="highlight-accent amber"></div>
+              <h3>Live Service Status</h3>
+              <p>
+                Polls <code>incident.io</code>, Atlassian Statuspage v2, Google Cloud Status feeds, and HTTP endpoints to surface degraded components and active incidents directly inside provider tabs.
+              </p>
+            </article>
+          </div>
+
+          <div class="panels-showcase">
+            <article class="panel-story">
+              <div class="panel-story-copy">
+                <span class="story-tag">Hover Analytics</span>
+                <h3>30-Day &amp; Full-History Cost Intelligence</h3>
+                <p>
+                  Hover any provider card for a Liquid Glass side panel backed by full-history (<code>--period all</code>) logs. Switch seamlessly between <strong>This Session | Day | Week | Month</strong> and <strong>Tokens | Cost</strong>, inspect blended <code>Avg $/day</code> and <code>$/1M</code> efficiency, or drill into per-conversation costs.
+                </p>
+              </div>
+              <div class="panel-story-media">
+                <img src="./assets/screenshots/cost-analytics-dark.png" alt="AIStatsBar Hover Cost Analytics panel" loading="lazy" />
+              </div>
+            </article>
+
+            <article class="panel-story is-reversed">
+              <div class="panel-story-copy">
+                <span class="story-tag">Tool Telemetry</span>
+                <h3>MCP &amp; Built-in Tools with 4-Layer Metadata</h3>
+                <p>
+                  Aggregates up to 1 year of local Claude, Antigravity, and deduplicated Codex SQLite/JSONL tool calls across MCP servers and semantic built-in categories (<code>Shell</code>, <code>Files</code>, <code>Web</code>, <code>Agents</code>). Automatically resolves concise descriptions from <code>instructions.md</code>, plugin manifests, <code>package.json</code>, and <code>catalog.json</code>.
+                </p>
+              </div>
+              <div class="panel-story-media">
+                <img src="./assets/screenshots/mcp-hub-dark.png" alt="AIStatsBar MCP and Built-in Tools detail panel" loading="lazy" />
+              </div>
+            </article>
+
+            <article class="panel-story">
+              <div class="panel-story-copy">
+                <span class="story-tag">Repository Intelligence</span>
+                <h3>Source Control Hub &amp; Canvas Branch DAG</h3>
+                <p>
+                  Auto-discovers active repositories from AI coding sessions, merges linked git worktrees back to canonical repos, renders a multi-lane SwiftUI <code>Canvas</code> branch DAG, and attributes commit origins across 4 layers (Git trailers, signatures, AI session SHA correlation, and local CLI).
+                </p>
+              </div>
+              <div class="panel-story-media">
+                <img src="./assets/screenshots/source-control-dark.png" alt="AIStatsBar Source Control Hub and Branch DAG panel" loading="lazy" />
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block section-alt" id="providers">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-eyebrow">Ecosystem</p>
+            <h2>First-class adapters plus 115+ API, OAuth &amp; CodexBar providers.</h2>
+            <p class="section-sub">
+              Detect local CLIs automatically, authenticate via RFC 8252 loopback OAuth 2.0 PKCE or Keychain API presets, or optionally import your CodexBar setup.
+            </p>
+          </div>
+
+          <ul class="provider-grid">
+            <li class="provider-item"><img src="./assets/icons/antigravity.png" alt="" width="28" height="28" loading="lazy" /><div><strong>Antigravity</strong><span>agy CLI · Dual pools</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/claude.png" alt="" width="28" height="28" loading="lazy" /><div><strong>Claude</strong><span>OAuth · Profiles · CLI</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/codex.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Codex / OpenAI</strong><span>Local CLI · CODEX_HOME</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/gemini.png" alt="" width="28" height="28" loading="lazy" /><div><strong>Gemini</strong><span>Gemini CLI · Google Status</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/zai.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Z.AI / GLM</strong><span>Direct Keychain API</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/kimi.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Kimi / Moonshot</strong><span>Direct Keychain API</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/openrouter.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>OpenRouter</strong><span>Credits &amp; usage API</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/deepseek.png" alt="" width="28" height="28" loading="lazy" /><div><strong>DeepSeek</strong><span>Direct Keychain API</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/anthropic.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Anthropic API</strong><span>Admin / API balance</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/copilot.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>GitHub Copilot</strong><span>Sessions &amp; CodexBar</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/cursor.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Cursor</strong><span>CodexBar ecosystem</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/windsurf.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Windsurf</strong><span>CodexBar ecosystem</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/ollama.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Ollama</strong><span>Local CLI &amp; models</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/mistral.png" alt="" width="28" height="28" loading="lazy" /><div><strong>Mistral</strong><span>Direct / CodexBar</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/perplexity.png" alt="" width="28" height="28" loading="lazy" /><div><strong>Perplexity</strong><span>Direct / CodexBar</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/xai.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>xAI / Grok</strong><span>Direct / CodexBar</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/groq.png" alt="" class="is-mono" width="28" height="28" loading="lazy" /><div><strong>Groq</strong><span>Direct / CodexBar</span></div></li>
+            <li class="provider-item"><img src="./assets/icons/minimax.png" alt="" width="28" height="28" loading="lazy" /><div><strong>MiniMax</strong><span>Direct / CodexBar</span></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section-block" id="architecture">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-eyebrow">Architecture &amp; Trust</p>
+            <h2>Engineered for macOS speed, safety, and maintainability.</h2>
+          </div>
+
+          <div class="tech-grid">
+            <article class="tech-block">
+              <h3>Install &amp; 15-Day OTA Catalog</h3>
+              <p>
+                Download Apple Silicon <code>.dmg</code> or <code>.zip</code> packages with <code>SHA256SUMS.txt</code> from <a href="https://github.com/umikabu/AIStatsBar/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>. Model context windows, <code>$/1M</code> pricing, presets, and status feeds live in <a href="https://github.com/umikabu/AIStatsBar/blob/main/Sources/AIStatsBarCore/Resources/catalog.json" target="_blank" rel="noopener"><code>catalog.json</code></a> and sync securely every 15 days.
+              </p>
+            </article>
+            <article class="tech-block">
+              <h3>Bundled <code>aistatsbar-cli</code></h3>
+              <p>
+                Every <code>AIStatsBar.app</code> bundle ships a compiled <code>aistatsbar-cli</code> executable inside <code>Contents/MacOS/</code> for quick terminal diagnostics, adapter inspection, and JSON quota checks without touching the menu bar GUI.
+              </p>
+            </article>
+            <article class="tech-block">
+              <h3>Zero-Telemetry Local-First</h3>
+              <p>
+                No analytics SDKs, no crash pings, and zero cloud proxying. Local session transcripts, Codex SQLite logs, and Git DAGs are scanned on-device with bounded caches and explicit cooldowns.
+              </p>
+            </article>
+            <article class="tech-block">
+              <h3>Hardened Keychain &amp; OAuth</h3>
+              <p>
+                Secrets live exclusively in device-only Keychain items (<code>kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly</code>). OAuth binds strictly to <code>127.0.0.1</code> with PKCE and constant-time state verification over an ephemeral cookie-free <code>URLSession</code>.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Built by <a href="https://github.com/umikabu" target="_blank" rel="noopener">umikabu</a></span>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/umikabu/AIStatsBar" target="_blank" rel="noopener">GitHub</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/umikabu/AIStatsBar/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/umikabu/AIStatsBar/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/umikabu/AIStatsBar/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/umikabu/AIStatsBar/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

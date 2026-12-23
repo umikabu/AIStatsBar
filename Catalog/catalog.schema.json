@@ -1,0 +1,423 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/umikabu/AIStatsBar/main/Catalog/catalog.schema.json",
+  "title": "AIStatsBar Parametric Catalog",
+  "description": "Parametric configuration for AI model context limits, compaction defaults, API pricing, provider presets, display names, and service status feeds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "catalogVersion",
+    "updatedAt",
+    "refreshIntervalDays",
+    "effortSuffixes",
+    "claudeCompaction",
+    "providerContextDefaults",
+    "modelContextRules",
+    "modelPricing",
+    "providerPresets",
+    "providerDisplayNames",
+    "serviceStatusFeeds"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "catalogVersion": {
+      "type": "string",
+      "pattern": "^\\d{4}\\.\\d{2}\\.\\d{2}\\.\\d+$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "refreshIntervalDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90
+    },
+    "notes": {
+      "type": "string"
+    },
+    "effortSuffixes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "claudeCompaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "autoCompactBufferTokens",
+        "default1MAutoCompactWindowTokens",
+        "standardContextWindowTokens",
+        "extendedContextWindowTokens",
+        "extended1MModelPatterns"
+      ],
+      "properties": {
+        "autoCompactBufferTokens": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 500000
+        },
+        "default1MAutoCompactWindowTokens": {
+          "type": "integer",
+          "minimum": 100000,
+          "maximum": 10000000
+        },
+        "standardContextWindowTokens": {
+          "type": "integer",
+          "minimum": 4000,
+          "maximum": 10000000
+        },
+        "extendedContextWindowTokens": {
+          "type": "integer",
+          "minimum": 100000,
+          "maximum": 10000000
+        },
+        "extended1MModelPatterns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "providerContextDefaults": {
+      "type": "object",
+      "required": [
+        "default"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/contextLimitSpec"
+      }
+    },
+    "modelContextRules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/modelContextRule"
+      }
+    },
+    "modelPricing": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/modelPricingEntry"
+      }
+    },
+    "providerPresets": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/providerPresetConfig"
+      }
+    },
+    "providerDisplayNames": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "serviceStatusFeeds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/serviceStatusFeedEntry"
+      }
+    },
+    "mcpServerDescriptions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 280
+      }
+    },
+    "builtInToolDescriptions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 280
+      }
+    }
+  },
+  "$defs": {
+    "contextLimitSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contextWindowTokens",
+        "compactThresholdTokens"
+      ],
+      "properties": {
+        "contextWindowTokens": {
+          "type": "integer",
+          "minimum": 4000,
+          "maximum": 10000000
+        },
+        "compactThresholdTokens": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 10000000
+        }
+      }
+    },
+    "modelContextRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "matchPatterns",
+        "contextWindowTokens",
+        "compactThresholdTokens"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "matchPatterns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "contextWindowTokens": {
+          "type": "integer",
+          "minimum": 4000,
+          "maximum": 10000000
+        },
+        "compactThresholdTokens": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 10000000
+        }
+      }
+    },
+    "modelPricingEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "providerID",
+        "matchPatterns",
+        "inputPerMillionUSD",
+        "outputPerMillionUSD"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerID": {
+          "type": "string",
+          "minLength": 1
+        },
+        "matchPatterns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "inputPerMillionUSD": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "outputPerMillionUSD": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "cacheReadPerMillionUSD": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "cacheWritePerMillionUSD": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500
+        }
+      }
+    },
+    "providerPresetConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerID",
+        "endpointURL",
+        "authHeaderName",
+        "authPrefix",
+        "additionalHeaders"
+      ],
+      "properties": {
+        "providerID": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpointURL": {
+          "type": "string",
+          "format": "uri"
+        },
+        "apiKeyConsoleURL": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "authHeaderName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authPrefix": {
+          "type": "string"
+        },
+        "additionalHeaders": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "serviceStatusFeedEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerIDs",
+        "kind",
+        "pageURL"
+      ],
+      "properties": {
+        "providerIDs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "incidentIO",
+            "statuspageV2",
+            "googleStatusFeeds",
+            "httpEndpointProbes"
+          ]
+        },
+        "host": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summaryURL": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pageURL": {
+          "type": "string",
+          "format": "uri"
+        },
+        "excludeNameSubstrings": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "feeds": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "feedURL",
+              "baseURL",
+              "products"
+            ],
+            "properties": {
+              "feedURL": {
+                "type": "string",
+                "format": "uri"
+              },
+              "baseURL": {
+                "type": "string",
+                "format": "uri"
+              },
+              "products": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "probes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "url"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

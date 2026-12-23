@@ -1,0 +1,183 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional version tag override (defaults to v<VERSION>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-publish:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve Version & Validate Catalog
+        id: meta
+        run: |
+          APP_VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [[ "${TAG_VERSION}" != "${APP_VERSION}" ]]; then
+              echo "Error: Git tag '${GITHUB_REF_NAME}' does not match VERSION '${APP_VERSION}'." >&2
+              exit 1
+            fi
+          fi
+          RELEASE_TAG="${{ inputs.tag }}"
+          if [[ -z "${RELEASE_TAG}" ]]; then
+            RELEASE_TAG="v${APP_VERSION}"
+          fi
+          echo "app_version=${APP_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "release_tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
+          python3 Scripts/validate-catalog.py
+
+      - name: Run Unit Tests
+        run: swift test
+
+      - name: Import Developer ID Certificate (Optional)
+        id: signing
+        env:
+          P12_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          SIGNING_IDENTITY_INPUT: ${{ secrets.DEVELOPER_ID_IDENTITY }}
+        run: |
+          if [[ -n "${P12_BASE64}" && -n "${P12_PASSWORD}" ]]; then
+            KEYCHAIN_PATH="${RUNNER_TEMP}/aistatsbar-signing.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -hex 16)"
+            P12_PATH="${RUNNER_TEMP}/developer-id.p12"
+
+            printf '%s' "${P12_BASE64}" | base64 --decode > "${P12_PATH}"
+            security create-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+            security unlock-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            security import "${P12_PATH}" -P "${P12_PASSWORD}" -A -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            security list-keychains -d user -s "${KEYCHAIN_PATH}" login.keychain-db
+
+            rm -f "${P12_PATH}"
+            RESOLVED_IDENTITY="${SIGNING_IDENTITY_INPUT}"
+            if [[ -z "${RESOLVED_IDENTITY}" ]]; then
+              RESOLVED_IDENTITY="$(security find-identity -v -p codesigning "${KEYCHAIN_PATH}" | awk -F'"' '/Developer ID Application/{print $2; exit}')"
+            fi
+            if [[ -z "${RESOLVED_IDENTITY}" ]]; then
+              echo "Error: Developer ID Application identity not found in imported certificate." >&2
+              exit 1
+            fi
+            echo "sign_identity=${RESOLVED_IDENTITY}" >> "${GITHUB_OUTPUT}"
+            echo "entitlements_file=Packaging/AIStatsBar.direct.entitlements" >> "${GITHUB_OUTPUT}"
+            echo "signed=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "sign_identity=-" >> "${GITHUB_OUTPUT}"
+            echo "entitlements_file=" >> "${GITHUB_OUTPUT}"
+            echo "signed=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Package Release Artifacts
+        id: pkg
+        env:
+          SIGN_IDENTITY: ${{ steps.signing.outputs.sign_identity }}
+          ENTITLEMENTS_FILE: ${{ steps.signing.outputs.entitlements_file }}
+          GITHUB_REPO: ${{ github.repository }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          if [[ "${{ steps.signing.outputs.signed }}" == "true" && -n "${APPLE_ID}" && -n "${APPLE_TEAM_ID}" && -n "${APPLE_APP_PASSWORD}" ]]; then
+            export NOTARIZE=1
+            echo "notarized=true" >> "${GITHUB_OUTPUT}"
+          else
+            export NOTARIZE=0
+            echo "notarized=false" >> "${GITHUB_OUTPUT}"
+          fi
+          ./Scripts/package-release.sh
+          DMG_SHA256="$(awk '/\.dmg$/ {print $1; exit}' dist/release/SHA256SUMS.txt)"
+          echo "dmg_sha256=${DMG_SHA256}" >> "${GITHUB_OUTPUT}"
+
+      - name: Cleanup Ephemeral Keychain
+        if: always() && steps.signing.outputs.signed == 'true'
+        run: |
+          rm -f "${RUNNER_TEMP}/developer-id.p12"
+          security delete-keychain "${RUNNER_TEMP}/aistatsbar-signing.keychain-db" || true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APP_VERSION="${{ steps.meta.outputs.app_version }}"
+          RELEASE_TAG="${{ steps.meta.outputs.release_tag }}"
+          CATALOG_VERSION="$(python3 -c 'import json; print(json.load(open("Sources/AIStatsBarCore/Resources/catalog.json"))["catalogVersion"])')"
+
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          {
+            echo "## AIStatsBar ${RELEASE_TAG}"
+            echo ""
+            echo "- Parametric catalog version: \`${CATALOG_VERSION}\`"
+            echo "- Architecture: Apple Silicon (\`arm64\`, macOS 14+)"
+            if [[ "${{ steps.pkg.outputs.notarized }}" == "true" ]]; then
+              echo "- Signed with Developer ID Application and notarized by Apple."
+            else
+              echo "- **Unsigned / ad-hoc build:** On first launch, allow via **System Settings -> Privacy & Security -> Open Anyway** (or install via Homebrew)."
+            fi
+            echo ""
+            echo "### SHA-256 Checksums"
+            echo '```'
+            cat dist/release/SHA256SUMS.txt
+            echo '```'
+          } > "${NOTES_FILE}"
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" \
+              "dist/release/AIStatsBar-${APP_VERSION}-arm64.dmg" \
+              "dist/release/AIStatsBar-${APP_VERSION}-arm64.zip" \
+              "dist/release/SHA256SUMS.txt" \
+              "Sources/AIStatsBarCore/Resources/catalog.json" \
+              --clobber
+          else
+            gh release create "${RELEASE_TAG}" \
+              "dist/release/AIStatsBar-${APP_VERSION}-arm64.dmg" \
+              "dist/release/AIStatsBar-${APP_VERSION}-arm64.zip" \
+              "dist/release/SHA256SUMS.txt" \
+              "Sources/AIStatsBarCore/Resources/catalog.json" \
+              --title "AIStatsBar ${RELEASE_TAG}" \
+              --notes-file "${NOTES_FILE}"
+          fi
+
+      - name: Update Homebrew Tap Cask
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'umikabu/homebrew-tap' }}
+        run: |
+          if [[ -z "${HOMEBREW_TAP_TOKEN}" ]]; then
+            echo "HOMEBREW_TAP_TOKEN secret not configured; skipping Homebrew tap update."
+            exit 0
+          fi
+          APP_VERSION="${{ steps.meta.outputs.app_version }}"
+          DMG_SHA256="${{ steps.pkg.outputs.dmg_sha256 }}"
+          TAP_DIR="${RUNNER_TEMP}/homebrew-tap"
+
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${TAP_REPO}.git" "${TAP_DIR}"
+          mkdir -p "${TAP_DIR}/Casks"
+          ./Scripts/render-homebrew-cask.sh "${APP_VERSION}" "${DMG_SHA256}" "${{ github.repository }}" > "${TAP_DIR}/Casks/aistatsbar.rb"
+
+          cd "${TAP_DIR}"
+          if git diff --quiet -- Casks/aistatsbar.rb && [[ -z "$(git status --porcelain Casks/aistatsbar.rb)" ]]; then
+            echo "Homebrew cask already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/aistatsbar.rb
+          git commit -m "chore(cask): update aistatsbar to ${APP_VERSION}"
+          git push origin HEAD
