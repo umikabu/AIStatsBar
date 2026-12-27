@@ -54,7 +54,6 @@ public final class UsageStore {
         static let manualRepositoryPaths = "aistatsbar.manualRepositoryPaths"
         static let hiddenRepositoryPaths = "aistatsbar.hiddenRepositoryPaths"
         static let disabledProviderIDs = "aistatsbar.disabledProviderIDs"
-        static let importFromCodexBarEnabled = "aistatsbar.importFromCodexBarEnabled"
         static let migratedPresentationV3 = "aistatsbar.migratedPresentationV3"
         static let customProviders = "aistatsbar.customProviders"
         static let managedAccountProfiles = "aistatsbar.managedAccountProfiles"
@@ -85,7 +84,6 @@ public final class UsageStore {
     public private(set) var selectedAccountKeyByProvider: [ProviderID: String] = [:]
     public private(set) var activeCLIDefaultProfileIDByProvider: [ProviderID: UUID] = [:]
     public private(set) var accountTagsByKey: [String: String] = [:]
-    public private(set) var codexBarTokenAccountsByProvider: [ProviderID: [CodexBarTokenAccountInfo]] = [:]
     public private(set) var disabledProviderIDs: Set<ProviderID> = []
     public private(set) var localProviderDetections: [ProviderID: BuiltInProviderDetection] = [:]
     public private(set) var isRefreshing: Bool = false
@@ -94,12 +92,11 @@ public final class UsageStore {
     public private(set) var lastError: String?
     public private(set) var now: Date = Date()
     public private(set) var isPopoverOpen: Bool = false
-    public private(set) var codexBarExecutablePath: String?
+    public private(set) var hasCodexBarConfig = false
     public private(set) var antigravityExecutablePath: String?
     public private(set) var isClaudeCLIInstalled: Bool = false
     public private(set) var isCodexCLIInstalled: Bool = false
     public private(set) var isGeminiCLIInstalled: Bool = false
-    public private(set) var isCodexBarAppInstalled: Bool = false
     public private(set) var pendingSignIn: PendingAccountSignIn?
     public private(set) var isShellHookInstalled: Bool = false
     public var showShellHookPromptBanner: Bool = false
@@ -328,30 +325,6 @@ public final class UsageStore {
         }
     }
 
-    public var importFromCodexBarEnabled: Bool {
-        didSet {
-            defaults.set(importFromCodexBarEnabled, forKey: DefaultsKey.importFromCodexBarEnabled)
-            guard oldValue != importFromCodexBarEnabled else { return }
-            if !importFromCodexBarEnabled {
-                costSnapshotsByProvider = [:]
-                freshConversationProviders.removeAll()
-                codexBarProviders = []
-                codexBarCatalogError = nil
-            }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if self.importFromCodexBarEnabled && self.codexBarExecutablePath != nil {
-                    await self.loadCodexBarProviders()
-                }
-                await self.refresh()
-            }
-        }
-    }
-
-    public var codexBarProviders: [CodexBarProviderEntry] = []
-    public var isLoadingCodexBarProviders = false
-    public var codexBarCatalogError: String?
-
     public var launchAtLoginEnabled: Bool {
         didSet {
             guard !isSyncingLaunchAtLogin, oldValue != launchAtLoginEnabled else { return }
@@ -363,16 +336,18 @@ public final class UsageStore {
 
     private let customAdaptersOverride: [any UsageProviderAdapter]?
     private let standaloneAdapters: [any UsageProviderAdapter]
-    private let codexBarAdapter: CodexBarCLIAdapter
-    private let costAdapter: CodexBarCostAdapter
+    private let claudeUsageAdapter: ClaudeCLIUsageAdapter
+    private let managedProfileAdapter: ManagedAccountProfileAdapter
+    private let usageCostScanner: LocalUsageCostScanner
     private let conversationCostService: ConversationCostService
-    private let codexBarConfigManager: CodexBarConfigManager
+    private let codexBarImportService: CodexBarImportService
     private let sessionContextScanner: LocalSessionContextScanner
     private let mcpUsageScanner: LocalMCPUsageScanner
     private let gitRepositoryScanner: LocalGitRepositoryScanner
     private let serviceStatusService: ServiceStatusService
     private let launchAtLoginService: LaunchAtLoginService
     private let accountSwitchService: AccountSwitchService
+    let permissions: PermissionCenter
     private let secretStore: SecretStoring
     private let catalogStore: ParametricCatalogStore
     private let appUpdateService: AppUpdateService
@@ -386,6 +361,7 @@ public final class UsageStore {
     private var pendingSourceControlRescan = false
     private var isLoadingSessionContexts = false
     private var isLoadingMCPUsage = false
+    private var needsAnotherRefresh = false
     private var isRefreshingLocalDetections = false
     private var lastSessionContextScanAt: Date?
     private var lastMCPScanAt: Date?
@@ -400,9 +376,9 @@ public final class UsageStore {
 
     public init(
         adapters: [any UsageProviderAdapter]? = nil,
-        costAdapter: CodexBarCostAdapter = CodexBarCostAdapter(),
+        usageCostScanner: LocalUsageCostScanner = .shared,
         conversationCostService: ConversationCostService = ConversationCostService(),
-        codexBarConfigManager: CodexBarConfigManager = CodexBarConfigManager(),
+        codexBarImportService: CodexBarImportService = CodexBarImportService(),
         sessionContextScanner: LocalSessionContextScanner = LocalSessionContextScanner(),
         mcpUsageScanner: LocalMCPUsageScanner = LocalMCPUsageScanner(),
         gitRepositoryScanner: LocalGitRepositoryScanner = LocalGitRepositoryScanner(),
@@ -412,12 +388,13 @@ public final class UsageStore {
         secretStore: SecretStoring = KeychainStore(),
         catalogStore: ParametricCatalogStore = .shared,
         appUpdateService: AppUpdateService = AppUpdateService(),
+        folderAccess: FolderAccessStore = .shared,
         defaults: UserDefaults = .standard
     ) {
         let resolvedLaunchService = launchAtLoginService ?? LaunchAtLoginService(defaults: defaults)
-        self.costAdapter = costAdapter
+        self.usageCostScanner = usageCostScanner
         self.conversationCostService = conversationCostService
-        self.codexBarConfigManager = codexBarConfigManager
+        self.codexBarImportService = codexBarImportService
         self.sessionContextScanner = sessionContextScanner
         self.mcpUsageScanner = mcpUsageScanner
         self.gitRepositoryScanner = gitRepositoryScanner
@@ -471,6 +448,17 @@ public final class UsageStore {
             self.selectedAccountKeyByProvider = [:]
         }
 
+        self.permissions = PermissionCenter(
+            folderAccess: folderAccess,
+            secretStore: secretStore,
+            scanner: gitRepositoryScanner,
+            secretKeys: {
+                configsLock.withLock { $0.map(\.secretKey) }
+                    + profilesLock.withLock { $0.filter(\.hasKeychainCredential).map(\.secretKey) }
+            },
+            defaults: defaults
+        )
+
         var loadedActiveDefaults: [ProviderID: UUID] = [:]
         if let rawActiveDefaults = defaults.dictionary(forKey: DefaultsKey.activeCLIDefaultProfileIDByProvider) as? [String: String] {
             for (rawPID, rawUUID) in rawActiveDefaults {
@@ -506,17 +494,15 @@ public final class UsageStore {
             switchService: accountSwitchService
         )
         self.customAdaptersOverride = adapters
-        self.standaloneAdapters = [AntigravityCLIAdapter(), customAdapter, managedProfileAdapter]
-        self.codexBarAdapter = CodexBarCLIAdapter()
+        let claudeUsageAdapter = ClaudeCLIUsageAdapter()
+        self.claudeUsageAdapter = claudeUsageAdapter
+        self.managedProfileAdapter = managedProfileAdapter
+        self.standaloneAdapters = [
+            AntigravityCLIAdapter(), claudeUsageAdapter, CodexCLIUsageAdapter(), customAdapter, managedProfileAdapter
+        ]
 
         let rawDisabled = defaults.stringArray(forKey: DefaultsKey.disabledProviderIDs) ?? []
         self.disabledProviderIDs = Set(rawDisabled.map { ProviderID($0) })
-
-        if defaults.object(forKey: DefaultsKey.importFromCodexBarEnabled) != nil {
-            self.importFromCodexBarEnabled = defaults.bool(forKey: DefaultsKey.importFromCodexBarEnabled)
-        } else {
-            self.importFromCodexBarEnabled = CodexBarCLIAdapter.resolveExecutablePath() != nil
-        }
 
         let savedInterval = defaults.integer(forKey: DefaultsKey.refreshIntervalMinutes)
         self.refreshIntervalMinutes = [1, 2, 5, 10].contains(savedInterval) ? savedInterval : 2
@@ -698,17 +684,15 @@ public final class UsageStore {
 #endif
         guard !hasStarted else { return }
         hasStarted = true
+        permissions.onChange = { [weak self] in
+            Task { [weak self] in await self?.refresh(force: true) }
+        }
         syncLaunchAtLoginAtStartup()
         restartAutoRefreshLoop()
         restartContextLoop()
         Task { [weak self] in
             guard let self else { return }
             await self.refreshLocalProviderDetectionsAsync()
-            if self.importFromCodexBarEnabled && self.codexBarExecutablePath != nil {
-                Task { [weak self] in
-                    await self?.loadCodexBarProviders()
-                }
-            }
             await self.refresh()
         }
         Task(priority: .utility) { [weak self] in
@@ -756,9 +740,7 @@ public final class UsageStore {
         if result.updated {
             catalogSyncMessage = "Updated to v\(result.catalog.catalogVersion)"
             freshConversationProviders.removeAll()
-            if importFromCodexBarEnabled {
-                await refreshCostSnapshots()
-            }
+            await refreshCostSnapshots()
             await refreshSessionContexts(force: true)
             await refreshServiceStatuses()
         } else if userInitiated && !result.skippedBecauseNotDue {
@@ -863,25 +845,24 @@ public final class UsageStore {
         isRefreshingLocalDetections = true
         defer { isRefreshingLocalDetections = false }
 
+        let importService = codexBarImportService
         let result = await Task.detached(priority: .utility) {
             (
                 detections: BuiltInProviderCatalog.detectLocalEnvironment(),
-                codexBarPath: CodexBarCLIAdapter.resolveExecutablePath(),
                 antigravityPath: AntigravityCLIAdapter.resolveExecutablePath(),
                 claudeInstalled: ProcessRunner.resolveExecutable(named: "claude") != nil,
                 codexInstalled: ProcessRunner.resolveExecutable(named: "codex") != nil,
                 geminiInstalled: ProcessRunner.resolveExecutable(named: "gemini") != nil,
-                codexBarAppInstalled: FileManager.default.fileExists(atPath: "/Applications/CodexBar.app")
+                hasCodexBarConfig: importService.hasConfig
             )
         }.value
 
         localProviderDetections = result.detections
-        codexBarExecutablePath = result.codexBarPath
         antigravityExecutablePath = result.antigravityPath
         isClaudeCLIInstalled = result.claudeInstalled
         isCodexCLIInstalled = result.codexInstalled
         isGeminiCLIInstalled = result.geminiInstalled
-        isCodexBarAppInstalled = result.codexBarAppInstalled
+        hasCodexBarConfig = result.hasCodexBarConfig
     }
 
     public func openProviderManager(tab: ProviderManagerTab) {
@@ -909,9 +890,6 @@ public final class UsageStore {
     private var activeAdapters: [any UsageProviderAdapter] {
         if let customAdaptersOverride {
             return customAdaptersOverride
-        }
-        if importFromCodexBarEnabled {
-            return standaloneAdapters + [codexBarAdapter]
         }
         return standaloneAdapters
     }
@@ -1004,6 +982,7 @@ public final class UsageStore {
             await scanner.scanRepositories(manualPaths: manual, hiddenPaths: hidden)
         }.value
 
+        permissions.reloadFolders()
         lastSourceControlScanAt = Date()
         isLoadingSourceControl = false
         if showSourceControl {
@@ -1045,6 +1024,7 @@ public final class UsageStore {
             manualRepositoryPaths.append(normalized)
         }
         Task { [weak self] in
+            await self?.permissions.allowFolder(containing: normalized)
             await self?.refreshSourceControl(force: true)
         }
     }
@@ -1118,12 +1098,6 @@ public final class UsageStore {
             return
         }
 
-        if providerID != .antigravity && !importFromCodexBarEnabled {
-            conversationsByProvider[providerID] = []
-            freshConversationProviders.insert(providerID)
-            return
-        }
-
         loadingConversationProviders.insert(providerID)
         defer { loadingConversationProviders.remove(providerID) }
 
@@ -1141,25 +1115,17 @@ public final class UsageStore {
 #if DEBUG
         if isShowcaseMode { return }
 #endif
-        guard importFromCodexBarEnabled else {
-            costSnapshotsByProvider = [:]
-            return
-        }
         guard !isLoadingCosts else { return }
         isLoadingCosts = true
         defer { isLoadingCosts = false }
 
-        do {
-            let costSnapshots = try await costAdapter.fetchCostSnapshots()
-            let activeCatalog = catalogStore.activeCatalog
-            var mapped: [ProviderID: ProviderCostSnapshot] = [:]
-            for item in costSnapshots {
-                mapped[item.providerID] = item.fillingMissingCosts(using: activeCatalog)
-            }
+        let mapped = Dictionary(
+            uniqueKeysWithValues: await usageCostScanner.costSnapshots().map { ($0.providerID, $0) }
+        )
+        if costSnapshotsByProvider != mapped {
             costSnapshotsByProvider = mapped
-        } catch {
-            Self.logger.error("Cost snapshot refresh failed: \(error.localizedDescription, privacy: .private)")
         }
+        freshConversationProviders.removeAll()
     }
 
     public func serviceStatus(for providerID: ProviderID) -> ProviderServiceStatus? {
@@ -1208,14 +1174,31 @@ public final class UsageStore {
         now = Date()
     }
 
-    public func refresh() async {
+    /// `force` skips the short-lived CLI reading cache; use it when the user asks for a refresh.
+    public func refresh(force: Bool = false) async {
 #if DEBUG
         if isShowcaseMode { return }
 #endif
-        guard !isRefreshing else { return }
+        if force {
+            claudeUsageAdapter.invalidateCache()
+            managedProfileAdapter.invalidateCache()
+        }
+        guard !isRefreshing else {
+            // Something changed mid-refresh, such as a newly added key: run once more afterwards.
+            needsAnotherRefresh = true
+            return
+        }
         isRefreshing = true
         advanceClockIfNeeded()
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            if needsAnotherRefresh {
+                needsAnotherRefresh = false
+                Task { [weak self] in
+                    await self?.refresh()
+                }
+            }
+        }
 
         var preRefreshIDs = enabledSnapshots.map(\.providerID)
         if case .provider(let activeID) = selectedFilter, !preRefreshIDs.contains(activeID) {
@@ -1223,12 +1206,15 @@ public final class UsageStore {
         }
 
         async let detectionsRefresh: Void = refreshLocalProviderDetectionsAsync()
-        async let localScans: Void = { [self] in
-            await self.refreshSessionContexts(force: true)
-            await self.refreshMCPUsage(force: true)
-            await self.refreshSourceControl(force: true)
-        }()
-        async let costRefresh: Void = refreshCostSnapshots()
+        // First scans of a large transcript history take minutes; they must not hold up limits or later refreshes.
+        Task { [weak self] in
+            await self?.refreshSessionContexts(force: true)
+            await self?.refreshMCPUsage(force: true)
+            await self?.refreshSourceControl(force: true)
+        }
+        Task { [weak self] in
+            await self?.refreshCostSnapshots()
+        }
         async let statusRefresh: Void = refreshServiceStatuses(for: preRefreshIDs)
         var collectedGroups: [[ProviderQuotaSnapshot]] = []
         var adapterErrors: [String] = []
@@ -1276,7 +1262,7 @@ public final class UsageStore {
             case .customKeychain:
                 guard let key = snap.accountKey?.lowercased() else { return false }
                 return activeCustomKeys.contains(key)
-            case .primary, .codexBarTokenAccount:
+            case .primary:
                 return true
             }
         }
@@ -1297,16 +1283,6 @@ public final class UsageStore {
 
         _ = await detectionsRefresh
 
-        if importFromCodexBarEnabled && codexBarExecutablePath != nil {
-            if let dump = try? await codexBarConfigManager.fetchConfigDump() {
-                codexBarTokenAccountsByProvider = dump.tokenAccountsByProvider
-            }
-        } else {
-            codexBarTokenAccountsByProvider = [:]
-        }
-
-        _ = await localScans
-        _ = await costRefresh
         _ = await statusRefresh
 
         let preRefreshSet = Set(preRefreshIDs)
@@ -1333,84 +1309,36 @@ public final class UsageStore {
         }
     }
 
-    // MARK: - CodexBar Provider Catalog
+    // MARK: - CodexBar Import
 
-    public func loadCodexBarProviders() async {
-        guard !isLoadingCodexBarProviders else { return }
-        guard codexBarExecutablePath != nil else {
-            codexBarProviders = []
-            codexBarCatalogError = nil
-            return
-        }
-
-        isLoadingCodexBarProviders = true
-        defer { isLoadingCodexBarProviders = false }
-
-        do {
-            async let providersTask = codexBarConfigManager.fetchProviders()
-            async let dumpTask: CodexBarConfigDumpResult? = try? await codexBarConfigManager.fetchConfigDump()
-            codexBarProviders = try await providersTask
-            if let dump = await dumpTask {
-                codexBarTokenAccountsByProvider = dump.tokenAccountsByProvider
+    /// API keys in CodexBar's settings that AIStatsBar can query itself and doesn't hold yet.
+    public func codexBarImportCandidates() async -> [CodexBarImportCandidate] {
+        let service = codexBarImportService
+        let store = secretStore
+        let existing = customProviders
+        return await Task.detached(priority: .userInitiated) {
+            service.candidates().filter { candidate in
+                !existing.contains { config in
+                    guard config.preset == candidate.preset else { return false }
+                    do {
+                        return try store.load(forKey: config.secretKey) == candidate.apiKey
+                    } catch {
+                        // A key AIStatsBar isn't allowed to read yet is still there; don't offer a copy.
+                        return error as? KeychainStoreError == .accessNotAllowed
+                    }
+                }
             }
-            codexBarCatalogError = nil
-        } catch {
-            codexBarCatalogError = error.localizedDescription
-            Self.logger.error("CodexBar catalog load failed: \(error.localizedDescription, privacy: .private)")
+        }.value
+    }
+
+    /// Copies the keys into AIStatsBar's own Keychain items; CodexBar isn't needed afterwards.
+    public func importFromCodexBar(_ candidates: [CodexBarImportCandidate]) async throws {
+        for candidate in candidates {
+            let config = candidate.makeConfig()
+            try secretStore.save(secret: candidate.apiKey, forKey: config.secretKey)
+            customProviders.append(config)
+            persistCustomProviders()
         }
-    }
-
-    public func toggleCodexBarProvider(slug: String, enabled: Bool) async throws {
-        try await codexBarConfigManager.setEnabled(provider: slug, enabled: enabled)
-        await loadCodexBarProviders()
-        await refresh()
-    }
-
-    public func setCodexBarProviderSource(slug: String, source: String) async throws {
-        try await codexBarConfigManager.setSource(provider: slug, source: source)
-        await loadCodexBarProviders()
-        await refresh()
-    }
-
-    public func saveCodexBarAPIKey(
-        slug: String,
-        apiKey: String,
-        label: String? = nil,
-        usageScope: String? = nil,
-        organizationID: String? = nil,
-        workspaceID: String? = nil
-    ) async throws {
-        try await codexBarConfigManager.setAPIKey(
-            provider: slug,
-            apiKey: apiKey,
-            label: label,
-            usageScope: usageScope,
-            organizationID: organizationID,
-            workspaceID: workspaceID
-        )
-        await loadCodexBarProviders()
-        selectedFilter = .provider(ProviderID(slug))
-        await refresh()
-    }
-
-    public func saveCodexBarCookie(slug: String, cookieHeader: String) async throws {
-        try await codexBarConfigManager.setCookie(provider: slug, cookieHeader: cookieHeader)
-        await loadCodexBarProviders()
-        selectedFilter = .provider(ProviderID(slug))
-        await refresh()
-    }
-
-    public func clearCodexBarCredential(
-        slug: String,
-        apiKey: Bool = false,
-        cookie: Bool = false
-    ) async throws {
-        try await codexBarConfigManager.clearCredential(
-            provider: slug,
-            apiKey: apiKey,
-            cookie: cookie
-        )
-        await loadCodexBarProviders()
         await refresh()
     }
 
@@ -1618,15 +1546,6 @@ public final class UsageStore {
         } else if let resetCommand = AccountSwitchService.primaryShellResetCommand(for: providerID) {
             copyToClipboard(resetCommand)
         }
-    }
-
-    public func openCodexBarApp() -> Bool {
-        let url = URL(fileURLWithPath: "/Applications/CodexBar.app")
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            return false
-        }
-        NSWorkspace.shared.open(url)
-        return true
     }
 
     // MARK: - Multi-Account & Easy Switch
@@ -2417,7 +2336,7 @@ public final class UsageStore {
                }) {
                 removeCustomProvider(id: custom.id)
             }
-        case .primary, .codexBarTokenAccount:
+        case .primary:
             break
         }
     }
@@ -3011,7 +2930,6 @@ public final class UsageStore {
         self.isRefreshing = false
         self.isLoadingCosts = false
         self.isLoadingSourceControl = false
-        self.importFromCodexBarEnabled = true
         self.disabledProviderIDs = []
         self.hideErroredProviders = true
         self.showResetCountdownsInMenuBar = true

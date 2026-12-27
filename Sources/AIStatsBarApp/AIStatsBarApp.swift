@@ -53,6 +53,10 @@ struct AIStatsBarApp: App {
             )
             .task {
                 store.start()
+#if DEBUG
+                if store.isShowcaseMode { return }
+#endif
+                await OnboardingWindow.showIfNeeded(store: store)
             }
         }
         .menuBarExtraStyle(.window)

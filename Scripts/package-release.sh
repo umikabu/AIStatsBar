@@ -10,10 +10,11 @@ if [[ -f "${VERSION_FILE}" ]]; then
 fi
 APP_VERSION="${APP_VERSION:-1.0.0}"
 ARCH="arm64"
-SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+# Exported so build-app.sh never picks a personal development certificate for a public build.
+export SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 NOTARIZE="${NOTARIZE:-0}"
 
-DIST_DIR="${PROJECT_ROOT}/dist"
+export DIST_DIR="${DIST_DIR:-${PROJECT_ROOT}/dist}"
 APP_DIR="${DIST_DIR}/AIStatsBar.app"
 RELEASE_DIR="${DIST_DIR}/release"
 ZIP_NAME="AIStatsBar-${APP_VERSION}-${ARCH}.zip"

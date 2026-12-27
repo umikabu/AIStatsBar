@@ -73,7 +73,7 @@ public struct BuiltInProviderDetection: Equatable, Sendable {
     }
 }
 
-/// Standalone provider catalog and local environment detector independent of CodexBar.
+/// Standalone provider catalog and local environment detector.
 public enum BuiltInProviderCatalog {
     public static let all: [BuiltInProviderDescriptor] = [
         BuiltInProviderDescriptor(
@@ -92,7 +92,7 @@ public enum BuiltInProviderCatalog {
             id: "claude",
             providerID: .claude,
             displayName: "Claude",
-            summary: "Claude Code local context & compaction tracking, plus direct Anthropic API or optional CodexBar quota import.",
+            summary: "Claude Code local context & compaction tracking, plan limits from the Claude CLI, or direct Anthropic API.",
             capabilities: [.cli, .oauth, .localLogs],
             cliBinaryName: "claude",
             cliLoginCommand: "claude",
@@ -102,7 +102,7 @@ public enum BuiltInProviderCatalog {
             id: "codex",
             providerID: .codex,
             displayName: "Codex",
-            summary: "Codex CLI local session context & thread tracking, plus direct OpenAI API or optional CodexBar quota import.",
+            summary: "Codex CLI local session context & thread tracking, plan limits from the Codex CLI, or direct OpenAI API.",
             capabilities: [.cli, .oauth, .localLogs],
             cliBinaryName: "codex",
             cliLoginCommand: "codex login",
@@ -179,21 +179,21 @@ public enum BuiltInProviderCatalog {
             id: "copilot",
             providerID: .copilot,
             displayName: "Copilot",
-            summary: "GitHub Copilot via Custom OAuth 2.0 PKCE, Direct API, or optional CodexBar import.",
+            summary: "GitHub Copilot via Custom OAuth 2.0 PKCE or Direct API.",
             capabilities: [.oauth, .apiKey]
         ),
         BuiltInProviderDescriptor(
             id: "cursor",
             providerID: .cursor,
             displayName: "Cursor",
-            summary: "Track Cursor usage via Custom API / OAuth 2.0 PKCE or optional CodexBar import.",
+            summary: "Track Cursor usage via Custom API / OAuth 2.0 PKCE.",
             capabilities: [.oauth, .apiKey]
         ),
         BuiltInProviderDescriptor(
             id: "windsurf",
             providerID: .windsurf,
             displayName: "Windsurf",
-            summary: "Track Windsurf usage via Custom API / OAuth 2.0 PKCE or optional CodexBar import.",
+            summary: "Track Windsurf usage via Custom API / OAuth 2.0 PKCE.",
             capabilities: [.oauth, .apiKey]
         ),
         BuiltInProviderDescriptor(
@@ -252,7 +252,7 @@ public enum BuiltInProviderCatalog {
             id: "bedrock",
             providerID: .bedrock,
             displayName: "AWS Bedrock",
-            summary: "Connect AWS Bedrock custom proxy endpoint or optional CodexBar import.",
+            summary: "Connect AWS Bedrock custom proxy endpoint.",
             capabilities: [.apiKey]
         ),
         BuiltInProviderDescriptor(

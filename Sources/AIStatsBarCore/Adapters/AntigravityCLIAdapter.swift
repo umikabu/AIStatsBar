@@ -16,8 +16,7 @@ public enum AntigravityCLIAdapterError: Error, LocalizedError, Equatable, Sendab
 }
 
 /// Fetches Antigravity quota pools (Gemini 1p + Claude/GPT 3p) via the official `agy` CLI.
-/// When `agy` is not installed, `fetchSnapshots()` returns `[]` cleanly so `CodexBarCLIAdapter`
-/// remains active without noise.
+/// When `agy` is not installed, `fetchSnapshots()` returns `[]` cleanly.
 public struct AntigravityCLIAdapter: UsageProviderAdapter {
     public let adapterName = "Antigravity CLI (agy)"
 

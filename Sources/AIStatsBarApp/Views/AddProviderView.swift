@@ -15,23 +15,6 @@ struct AddProviderView: View {
         var id: String { rawValue }
     }
 
-    private enum CatalogFilter: String, CaseIterable, Identifiable {
-        case all = "All"
-        case enabled = "Enabled"
-        case apiKey = "API Key"
-        case oauthCLI = "OAuth / CLI"
-        case cookie = "Cookie"
-
-        var id: String { rawValue }
-    }
-
-    private static let featuredProviderSlugs: [String] = [
-        "antigravity", "claude", "codex", "zai", "kimi", "moonshot",
-        "cursor", "copilot", "gemini", "minimax", "openrouter", "deepseek",
-        "windsurf", "perplexity", "grok", "groq", "mistral", "ollama",
-        "xai", "vertexai", "bedrock", "vercel", "v0"
-    ]
-
     private let controlWidth: CGFloat = 192
 
     @State private var selectedTab: ProviderManagerTab
@@ -41,19 +24,9 @@ struct AddProviderView: View {
     @State private var standaloneFilter: StandaloneFilter = .all
     @State private var selectedStandaloneDescriptor: BuiltInProviderDescriptor?
 
-    // Optional CodexBar "Import" tab state
-    @State private var searchQuery: String = ""
-    @State private var catalogFilter: CatalogFilter = .all
-    @State private var selectedCatalogSlug: String?
-    @State private var selectedSourceMode: String = "auto"
-    @State private var catalogAPIKeyInput: String = ""
-    @State private var catalogCookieInput: String = ""
-    @State private var zaiTeamScopeEnabled = false
-    @State private var zaiLabelInput: String = ""
-    @State private var zaiOrgIDInput: String = ""
-    @State private var zaiWorkspaceIDInput: String = ""
-    @State private var busyProviderSlugs: Set<String> = []
-    @State private var isSavingCatalogConfig = false
+    // Optional one-time CodexBar import
+    @State private var importCandidates: [CodexBarImportCandidate] = []
+    @State private var isImportingFromCodexBar = false
 
     // Direct API state (standalone Keychain)
     @State private var preset: CustomProviderPreset = .zai
@@ -86,7 +59,6 @@ struct AddProviderView: View {
     @State private var oauthUsageURL: String = ""
     @State private var isAuthenticatingOAuth = false
     @Namespace private var standaloneFilterNamespace
-    @Namespace private var catalogFilterNamespace
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -134,11 +106,6 @@ struct AddProviderView: View {
             applyPreselectedProviderIfNeeded()
             store.refreshLocalProviderDetections()
             store.refreshShellHookStatus()
-            if store.importFromCodexBarEnabled,
-               store.codexBarExecutablePath != nil,
-               store.codexBarProviders.isEmpty {
-                await store.loadCodexBarProviders()
-            }
         }
         .onChange(of: store.preselectedAddAccountProviderID) { _, _ in
             applyPreselectedProviderIfNeeded()
@@ -197,17 +164,19 @@ struct AddProviderView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 6) {
+                        LazyVStack(spacing: ProviderListMetrics.rowSpacing) {
                             ForEach(filtered) { item in
                                 standaloneProviderRow(item)
                             }
                         }
-                        .padding(.vertical, 2)
+                        .scrollTargetLayout()
                     }
+                    .contentMargins(.vertical, ProviderListMetrics.edgeInset, for: .scrollContent)
+                    .scrollTargetBehavior(.viewAligned)
                     .appleSoftScrollEdges()
                 }
             }
-            .frame(height: 255)
+            .frame(height: ProviderListMetrics.viewportHeight)
 
             HStack {
                 Text("\(filtered.count) shown · \(activeCount) active")
@@ -236,10 +205,9 @@ struct AddProviderView: View {
         let isEnabled: Bool
         let isKeychainSaved: Bool
         let isStandaloneLive: Bool
-        let isImportedLive: Bool
 
         var id: String { descriptor.id }
-        var isActive: Bool { isEnabled && (isStandaloneLive || isKeychainSaved || isImportedLive) }
+        var isActive: Bool { isEnabled && (isStandaloneLive || isKeychainSaved) }
         var isDetected: Bool { detection.isDetectedLocally }
     }
 
@@ -250,18 +218,14 @@ struct AddProviderView: View {
             let matchingSnapshot = store.snapshots.first(where: { $0.providerID == pid && !$0.status.isError })
             let hasManagedProfile = store.managedAccountProfiles.contains(where: { $0.providerID == pid })
             let isKeychainSaved = store.customProviders.contains(where: { $0.providerID == pid }) || hasManagedProfile
-            let isStandaloneLive = matchingSnapshot.map {
-                $0.source == "agy-cli" || $0.source.hasPrefix("custom") || $0.source.hasPrefix("oauth")
-            } ?? false
-            let isImportedLive = matchingSnapshot != nil && !isStandaloneLive && !isKeychainSaved
+            let isStandaloneLive = matchingSnapshot != nil
 
             return StandaloneProviderItem(
                 descriptor: descriptor,
                 detection: detection,
                 isEnabled: store.isProviderEnabled(pid),
                 isKeychainSaved: isKeychainSaved,
-                isStandaloneLive: isStandaloneLive,
-                isImportedLive: isImportedLive
+                isStandaloneLive: isStandaloneLive
             )
         }
 
@@ -283,8 +247,7 @@ struct AddProviderView: View {
                     detection: BuiltInProviderDetection(),
                     isEnabled: store.isProviderEnabled(pid),
                     isKeychainSaved: true,
-                    isStandaloneLive: true,
-                    isImportedLive: false
+                    isStandaloneLive: true
                 )
             )
         }
@@ -334,7 +297,6 @@ struct AddProviderView: View {
             isActive: item.isActive,
             isDetected: item.isDetected,
             isKeychainSaved: item.isKeychainSaved,
-            isImportedLive: item.isImportedLive,
             isEnabled: Binding(
                 get: { store.isProviderEnabled(pid) },
                 set: { enabled in
@@ -476,7 +438,7 @@ struct AddProviderView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("Direct Keychain Connection")
                         .font(DS.Typography.sectionLabel)
-                    Text("Connect via Keychain-stored API key or RFC 8252 Browser OAuth 2.0 PKCE without relying on CodexBar.")
+                    Text("Connect via Keychain-stored API key or RFC 8252 Browser OAuth 2.0 PKCE.")
                         .font(DS.Typography.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -749,11 +711,6 @@ struct AddProviderView: View {
 
             multiAccountProfilesSection
 
-            if store.importFromCodexBarEnabled,
-               !store.codexBarTokenAccountsByProvider.isEmpty {
-                codexBarTokenAccountsCard
-            }
-
             cardContainer {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(spacing: 6) {
@@ -845,559 +802,70 @@ struct AddProviderView: View {
         }
     }
 
-    // MARK: - Tab 4: Optional CodexBar Import
+    // MARK: - Tab 4: One-Time CodexBar Import
 
     private var codexBarImportSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardContainer {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Import from CodexBar")
-                            .font(DS.Typography.bodyMedium)
-                        Spacer()
-                        Toggle("Import from CodexBar", isOn: $store.importFromCodexBarEnabled)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .disabled(store.codexBarExecutablePath == nil)
+        cardContainer {
+            VStack(alignment: .leading, spacing: 9) {
+                Text("Import API keys from CodexBar")
+                    .font(DS.Typography.bodyMedium)
+
+                Text("Copies API keys from CodexBar's settings into AIStatsBar's Keychain once. AIStatsBar never runs CodexBar and keeps working without it.")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if importCandidates.isEmpty {
+                    Text(
+                        store.hasCodexBarConfig
+                            ? "There are no new API keys to import."
+                            : "No CodexBar settings were found on this Mac."
+                    )
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(.secondary)
+                } else {
+                    ForEach(importCandidates) { candidate in
+                        HStack(spacing: 8) {
+                            ProviderIconView(providerID: candidate.preset.defaultProviderID, size: 14)
+                            Text(candidate.preset.displayName)
+                                .font(DS.Typography.captionMedium)
+                            Spacer()
+                        }
                     }
 
-                    Text("Optional: AIStatsBar runs standalone with `agy`, local session logs, and Keychain API/OAuth providers. Enable CodexBar import to also sync 115+ web/CLI quotas and 30d cost logs.")
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            if store.codexBarExecutablePath == nil {
-                cardContainer {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("CodexBar CLI not detected")
-                            .font(DS.Typography.bodyMedium)
-                        Text("CodexBar is completely optional. You can install it (`brew install steipete/tap/codexbar`) to import its 115+ catalog, or manage everything directly in AIStatsBar.")
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button("Back to Providers") {
-                            selectedTab = .providers
+                    HStack {
+                        Spacer()
+                        Button(importCandidates.count == 1 ? "Import Key" : "Import \(importCandidates.count) Keys") {
+                            Task { await runCodexBarImport() }
                         }
                         .appleGlassButtonStyle(prominent: true)
+                        .disabled(isImportingFromCodexBar)
                     }
                 }
-            } else if !store.importFromCodexBarEnabled {
-                cardContainer {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("CodexBar import is turned off")
-                            .font(DS.Typography.bodyMedium)
-                        Text("AIStatsBar is currently operating in standalone mode. Enable import above if you want to pull quotas and cost history from CodexBar.")
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 8) {
-                            Button("Enable Import") {
-                                store.importFromCodexBarEnabled = true
-                            }
-                            .appleGlassButtonStyle(prominent: true)
-
-                            Button("Back to Providers") {
-                                selectedTab = .providers
-                            }
-                            .appleGlassButtonStyle(prominent: false)
-                        }
-                    }
-                }
-            } else if let selectedSlug = selectedCatalogSlug,
-                      let entry = store.codexBarProviders.first(where: { $0.id == selectedSlug }) {
-                providerDetailSection(for: entry)
-            } else {
-                catalogBrowserSection
             }
+        }
+        .task {
+            importCandidates = await store.codexBarImportCandidates()
         }
     }
 
-    private var catalogBrowserSection: some View {
-        let filtered = filteredCatalogProviders
-        let enabledCount = store.codexBarProviders.filter(\.enabled).count
+    private func runCodexBarImport() async {
+        isImportingFromCodexBar = true
+        statusError = nil
+        statusInfo = nil
+        defer { isImportingFromCodexBar = false }
 
-        return VStack(alignment: .leading, spacing: 9) {
-            AppleSearchField(
-                prompt: "Search \(max(store.codexBarProviders.count, 115)) CodexBar providers...",
-                text: $searchQuery
-            )
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(CatalogFilter.allCases) { filter in
-                        GlassFilterPill(
-                            title: filter.rawValue,
-                            isSelected: catalogFilter == filter,
-                            namespace: catalogFilterNamespace,
-                            lensID: "catalogFilterLens"
-                        ) {
-                            catalogFilter = filter
-                        }
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-            .scrollIndicators(.never)
-
-            if let catalogError = store.codexBarCatalogError {
-                feedbackBanner(catalogError, isError: true)
-            }
-
-            Group {
-                if store.isLoadingCodexBarProviders && store.codexBarProviders.isEmpty {
-                    VStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Loading CodexBar import catalog…")
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if filtered.isEmpty {
-                    VStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 18))
-                            .foregroundStyle(.secondary)
-                        Text("No providers match current search/filter.")
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 6) {
-                            ForEach(filtered) { entry in
-                                catalogProviderRow(entry)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .appleSoftScrollEdges()
-                }
-            }
-            .frame(height: 210)
-
-            HStack {
-                Text("\(filtered.count) shown · \(enabledCount) enabled")
-                    .font(DS.Typography.micro)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-
-                Spacer()
-
-                if store.isCodexBarAppInstalled {
-                    Button("Open CodexBar") {
-                        if !store.openCodexBarApp() {
-                            statusError = "Could not open CodexBar.app."
-                        }
-                    }
-                    .appleGlassButtonStyle(prominent: false)
-                }
-
-                Button {
-                    Task { await store.loadCodexBarProviders() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11))
-                }
-                .appleGlassButtonStyle(prominent: false)
-                .disabled(store.isLoadingCodexBarProviders)
-                .help("Reload CodexBar import catalog")
-            }
+        let names = importCandidates.map(\.preset.shortDisplayName).joined(separator: ", ")
+        do {
+            try await store.importFromCodexBar(importCandidates)
+            statusInfo = "Imported \(names)."
+        } catch {
+            statusError = error.localizedDescription
         }
-    }
-
-    private func catalogProviderRow(_ entry: CodexBarProviderEntry) -> some View {
-        let isBusy = busyProviderSlugs.contains(entry.id)
-        return CatalogProviderRowView(
-            entry: entry,
-            isBusy: isBusy,
-            isEnabled: Binding(
-                get: { entry.enabled },
-                set: { newValue in
-                    Task { await handleCatalogToggle(entry: entry, enabled: newValue) }
-                }
-            )
-        ) {
-            withAnimation(DS.Motion.resolved(DS.Motion.snappy, reduceMotion: reduceMotion)) {
-                openCatalogProvider(entry)
-            }
-        }
-    }
-
-    private func providerDetailSection(for entry: CodexBarProviderEntry) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                AppleQuietPillButton(title: "Import Catalog", systemName: "chevron.left") {
-                    withAnimation(DS.Motion.resolved(DS.Motion.snappy, reduceMotion: reduceMotion)) {
-                        selectedCatalogSlug = nil
-                        catalogAPIKeyInput = ""
-                        catalogCookieInput = ""
-                        statusError = nil
-                        statusInfo = nil
-                    }
-                }
-
-                Spacer()
-
-                if isSavingCatalogConfig || busyProviderSlugs.contains(entry.id) {
-                    ProgressView().controlSize(.small)
-                }
-            }
-
-            cardContainer {
-                HStack(spacing: 10) {
-                    ProviderIconWell(
-                        providerID: entry.providerID,
-                        iconSize: 20,
-                        containerSize: 32,
-                        cornerRadius: DS.Radius.control
-                    )
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(entry.displayName)
-                                .font(DS.Typography.cardTitle)
-                            capabilityPill(entry.id)
-                        }
-                        if let title = entry.authentication.tokenAccountsTitle, !title.isEmpty {
-                            Text(title)
-                                .font(DS.Typography.micro)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    Spacer()
-
-                    Toggle(
-                        "Enable \(entry.displayName)",
-                        isOn: Binding(
-                            get: { entry.enabled },
-                            set: { newValue in
-                                Task { await handleCatalogToggle(entry: entry, enabled: newValue) }
-                            }
-                        )
-                    )
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                }
-            }
-
-            if entry.authentication.sourceModes.count > 1 || !entry.authentication.environmentVariables.isEmpty {
-                cardContainer {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if entry.authentication.sourceModes.count > 1 {
-                            HStack {
-                                Text("Source mode")
-                                    .font(DS.Typography.body)
-                                Spacer()
-                                UniformMenuPicker(
-                                    selection: Binding(
-                                        get: { selectedSourceMode },
-                                        set: { newValue in
-                                            selectedSourceMode = newValue
-                                            Task { await handleSourceChange(entry: entry, source: newValue) }
-                                        }
-                                    ),
-                                    options: entry.authentication.sourceModes.map {
-                                        PickerOption(value: $0, title: $0.uppercased())
-                                    },
-                                    width: controlWidth
-                                )
-                            }
-                        }
-
-                        if !entry.authentication.environmentVariables.isEmpty {
-                            HStack(alignment: .top) {
-                                Text("Env vars")
-                                    .font(DS.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(entry.authentication.environmentVariables.joined(separator: ", "))
-                                    .font(DS.Typography.mono(10.5, weight: .regular))
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.trailing)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if entry.authentication.supportsConfigAPIKey {
-                cardContainer {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("API Key")
-                                .font(DS.Typography.sectionLabel)
-                            Spacer()
-                            Label("Stored in CodexBar", systemImage: "lock.shield")
-                                .font(DS.Typography.micro)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        SecureField("Paste API key for \(entry.displayName)", text: $catalogAPIKeyInput)
-                            .font(DS.Typography.mono(11.5, weight: .regular))
-                            .appleTextFieldStyle()
-
-                        if entry.id == "zai" {
-                            AppleDivider()
-                            HStack {
-                                Text("Team usage scope (BigModel org/project)")
-                                    .font(DS.Typography.caption)
-                                Spacer()
-                                Toggle("Team usage scope", isOn: $zaiTeamScopeEnabled)
-                                    .labelsHidden()
-                                    .toggleStyle(.switch)
-                                    .controlSize(.small)
-                            }
-
-                            if zaiTeamScopeEnabled {
-                                labeledTextField("Label (optional)", text: $zaiLabelInput, prompt: "Team")
-                                labeledTextField("Organization ID", text: $zaiOrgIDInput, prompt: "org_...")
-                                labeledTextField("Project / Workspace ID", text: $zaiWorkspaceIDInput, prompt: "proj_...")
-                            }
-                        }
-
-                        HStack {
-                            Button("Clear Key") {
-                                Task { await clearCatalogCredential(entry: entry, apiKey: true, cookie: false) }
-                            }
-                            .appleGlassButtonStyle(prominent: false, tint: .red)
-                            .disabled(isSavingCatalogConfig)
-
-                            Spacer()
-
-                            Button("Save API Key") {
-                                Task { await saveCatalogAPIKey(entry: entry) }
-                            }
-                            .appleGlassButtonStyle(prominent: true)
-                            .disabled(
-                                isSavingCatalogConfig ||
-                                catalogAPIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            )
-                        }
-                    }
-                }
-            }
-
-            if entry.authentication.supportsConfigCookieHeader {
-                cardContainer {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Web Cookie Header")
-                                .font(DS.Typography.sectionLabel)
-                            Spacer()
-                            Label("Manual Session", systemImage: "globe")
-                                .font(DS.Typography.micro)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        if let hint = entry.authentication.tokenAccountsHint, !hint.isEmpty {
-                            Text(hint)
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        SecureField("Cookie: session=...", text: $catalogCookieInput)
-                            .font(DS.Typography.mono(11.5, weight: .regular))
-                            .appleTextFieldStyle()
-
-                        HStack {
-                            Button("Clear Cookie") {
-                                Task { await clearCatalogCredential(entry: entry, apiKey: false, cookie: true) }
-                            }
-                            .appleGlassButtonStyle(prominent: false, tint: .red)
-                            .disabled(isSavingCatalogConfig)
-
-                            Spacer()
-
-                            Button("Save Cookie") {
-                                Task { await saveCatalogCookie(entry: entry) }
-                            }
-                            .appleGlassButtonStyle(prominent: true)
-                            .disabled(
-                                isSavingCatalogConfig ||
-                                catalogCookieInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            )
-                        }
-                    }
-                }
-            }
-
-            if entry.supportsOAuth || entry.supportsCLI || entry.suggestedLoginCommand != nil {
-                cardContainer {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("CodexBar OAuth / CLI Sign-In")
-                            .font(DS.Typography.sectionLabel)
-
-                        if let cmd = entry.suggestedLoginCommand {
-                            HStack(spacing: 8) {
-                                Text(cmd)
-                                    .font(DS.Typography.mono(10.5, weight: .regular))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                Spacer()
-                                Button("Terminal Sign-In") {
-                                    triggerTerminalLogin(command: cmd)
-                                }
-                                .appleGlassButtonStyle(prominent: true)
-                            }
-                        } else {
-                            Text(
-                                entry.setupRoutes.compactMap(\.hint).first ??
-                                "Uses official local CLI or browser OAuth session detected by CodexBar."
-                            )
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var filteredCatalogProviders: [CodexBarProviderEntry] {
-        let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-
-        let filtered = store.codexBarProviders.filter { entry in
-            switch catalogFilter {
-            case .all:
-                break
-            case .enabled:
-                guard entry.enabled else { return false }
-            case .apiKey:
-                guard entry.authentication.supportsConfigAPIKey else { return false }
-            case .oauthCLI:
-                guard entry.supportsOAuth || entry.supportsCLI else { return false }
-            case .cookie:
-                guard entry.authentication.supportsConfigCookieHeader else { return false }
-            }
-
-            guard !trimmedQuery.isEmpty else { return true }
-            return entry.displayName.lowercased().contains(trimmedQuery) ||
-                entry.id.lowercased().contains(trimmedQuery)
-        }
-
-        let priorityIndex: [String: Int] = Dictionary(
-            uniqueKeysWithValues: Self.featuredProviderSlugs.enumerated().map { ($1, $0) }
-        )
-
-        return filtered.sorted { lhs, rhs in
-            if lhs.enabled != rhs.enabled {
-                return lhs.enabled && !rhs.enabled
-            }
-            let lhsRank = priorityIndex[lhs.id] ?? Int.max
-            let rhsRank = priorityIndex[rhs.id] ?? Int.max
-            if lhsRank != rhsRank {
-                return lhsRank < rhsRank
-            }
-            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-        }
+        importCandidates = await store.codexBarImportCandidates()
     }
 
     // MARK: - Helpers & Actions
-
-    private func openCatalogProvider(_ entry: CodexBarProviderEntry) {
-        statusError = nil
-        statusInfo = nil
-        selectedCatalogSlug = entry.id
-        selectedSourceMode = entry.authentication.sourceModes.contains("auto")
-            ? "auto"
-            : (entry.authentication.sourceModes.first ?? "auto")
-        catalogAPIKeyInput = ""
-        catalogCookieInput = ""
-        zaiTeamScopeEnabled = false
-        zaiLabelInput = ""
-        zaiOrgIDInput = ""
-        zaiWorkspaceIDInput = ""
-    }
-
-    private func handleCatalogToggle(entry: CodexBarProviderEntry, enabled: Bool) async {
-        busyProviderSlugs.insert(entry.id)
-        statusError = nil
-        statusInfo = nil
-        defer { busyProviderSlugs.remove(entry.id) }
-
-        do {
-            try await store.toggleCodexBarProvider(slug: entry.id, enabled: enabled)
-            statusInfo = "\(entry.displayName) \(enabled ? "enabled" : "disabled")."
-        } catch {
-            statusError = error.localizedDescription
-        }
-    }
-
-    private func handleSourceChange(entry: CodexBarProviderEntry, source: String) async {
-        isSavingCatalogConfig = true
-        statusError = nil
-        statusInfo = nil
-        defer { isSavingCatalogConfig = false }
-
-        do {
-            try await store.setCodexBarProviderSource(slug: entry.id, source: source)
-            statusInfo = "\(entry.displayName) source set to \(source.uppercased())."
-        } catch {
-            statusError = error.localizedDescription
-        }
-    }
-
-    private func saveCatalogAPIKey(entry: CodexBarProviderEntry) async {
-        isSavingCatalogConfig = true
-        statusError = nil
-        statusInfo = nil
-        defer { isSavingCatalogConfig = false }
-
-        do {
-            let isTeam = (entry.id == "zai") && zaiTeamScopeEnabled
-            try await store.saveCodexBarAPIKey(
-                slug: entry.id,
-                apiKey: catalogAPIKeyInput,
-                label: isTeam ? zaiLabelInput : nil,
-                usageScope: isTeam ? "team" : nil,
-                organizationID: isTeam ? zaiOrgIDInput : nil,
-                workspaceID: isTeam ? zaiWorkspaceIDInput : nil
-            )
-            catalogAPIKeyInput = ""
-            statusInfo = "\(entry.displayName) API key saved to CodexBar and synced."
-        } catch {
-            statusError = error.localizedDescription
-        }
-    }
-
-    private func saveCatalogCookie(entry: CodexBarProviderEntry) async {
-        isSavingCatalogConfig = true
-        statusError = nil
-        statusInfo = nil
-        defer { isSavingCatalogConfig = false }
-
-        do {
-            try await store.saveCodexBarCookie(slug: entry.id, cookieHeader: catalogCookieInput)
-            catalogCookieInput = ""
-            statusInfo = "\(entry.displayName) cookie saved to CodexBar and synced."
-        } catch {
-            statusError = error.localizedDescription
-        }
-    }
-
-    private func clearCatalogCredential(entry: CodexBarProviderEntry, apiKey: Bool, cookie: Bool) async {
-        isSavingCatalogConfig = true
-        statusError = nil
-        statusInfo = nil
-        defer { isSavingCatalogConfig = false }
-
-        do {
-            try await store.clearCodexBarCredential(slug: entry.id, apiKey: apiKey, cookie: cookie)
-            statusInfo = "Cleared stored credential for \(entry.displayName)."
-        } catch {
-            statusError = error.localizedDescription
-        }
-    }
 
     private func statusBadge(_ text: String, tint: Color) -> some View {
         ProviderStatusBadge(text: text, tint: tint)
@@ -1522,16 +990,15 @@ struct AddProviderView: View {
         let liveAccounts = store.snapshots.filter { $0.providerID == pid }
         let savedProfiles = store.managedAccountProfiles.filter { $0.providerID == pid }
         let savedCustom = store.customProviders.filter { $0.providerID == pid }
-        let codexBarAccounts = store.codexBarTokenAccountsByProvider[pid] ?? []
 
-        if !liveAccounts.isEmpty || !savedProfiles.isEmpty || !savedCustom.isEmpty || !codexBarAccounts.isEmpty || pid == .claude || pid == .codex || pid == .antigravity {
+        if !liveAccounts.isEmpty || !savedProfiles.isEmpty || !savedCustom.isEmpty || pid == .claude || pid == .codex || pid == .antigravity {
             cardContainer {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         Text("Connected Accounts")
                             .font(DS.Typography.sectionLabel)
                         Spacer()
-                        Text("\(max(liveAccounts.count, savedProfiles.count + savedCustom.count + codexBarAccounts.count))")
+                        Text("\(max(liveAccounts.count, savedProfiles.count + savedCustom.count))")
                             .font(DS.Typography.micro)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -1564,25 +1031,6 @@ struct AddProviderView: View {
                                 capabilityPill(account.source)
                             }
                         }
-                    } else if !codexBarAccounts.isEmpty {
-                        ForEach(codexBarAccounts) { account in
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(
-                                        account.isActive
-                                            ? DS.Colors.severityText(.healthy, for: colorScheme)
-                                            : Color.secondary
-                                    )
-                                    .frame(width: 6, height: 6)
-                                Text(account.label)
-                                    .font(DS.Typography.captionMedium)
-                                    .lineLimit(1)
-                                Spacer()
-                                if account.isActive {
-                                    statusBadge("Active", tint: DS.Colors.severityText(.healthy, for: colorScheme))
-                                }
-                            }
-                        }
                     } else {
                         Text("No additional accounts added yet.")
                             .font(DS.Typography.caption)
@@ -1597,13 +1045,6 @@ struct AddProviderView: View {
                                 selectedTab = .oauthCLI
                             }
                             .appleGlassButtonStyle(prominent: true)
-                        } else if pid == .antigravity && store.isCodexBarAppInstalled {
-                            Button("Manage Accounts in CodexBar") {
-                                if !store.openCodexBarApp() {
-                                    statusError = "Could not open CodexBar.app."
-                                }
-                            }
-                            .appleGlassButtonStyle(prominent: false)
                         }
                         Spacer()
                     }
@@ -1837,45 +1278,6 @@ struct AddProviderView: View {
         }
     }
 
-    private var codexBarTokenAccountsCard: some View {
-        let sortedEntries = store.codexBarTokenAccountsByProvider.keys
-            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-
-        return cardContainer {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("CodexBar Token Accounts")
-                        .font(DS.Typography.sectionLabel)
-                    Spacer()
-                    if store.isCodexBarAppInstalled {
-                        Button("Open CodexBar") {
-                            if !store.openCodexBarApp() {
-                                statusError = "Could not open CodexBar.app."
-                            }
-                        }
-                        .appleGlassButtonStyle(prominent: false)
-                    }
-                }
-
-                ForEach(sortedEntries, id: \.self) { providerID in
-                    if let accounts = store.codexBarTokenAccountsByProvider[providerID] {
-                        HStack(spacing: 6) {
-                            ProviderIconView(providerID: providerID, size: 13)
-                            Text(providerID.displayName)
-                                .font(DS.Typography.captionMedium)
-                            Spacer()
-                            Text(accounts.map(\.label).joined(separator: ", "))
-                                .font(DS.Typography.micro)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     private func applyPreselectedProviderIfNeeded() {
         guard let providerID = store.preselectedAddAccountProviderID else { return }
         store.preselectedAddAccountProviderID = nil
@@ -2057,12 +1459,24 @@ private struct ProviderCapabilityPill: View {
     }
 }
 
+/// Sizes the provider list to a whole number of rows so the last visible row is never clipped.
+private enum ProviderListMetrics {
+    static let visibleRows: CGFloat = 5
+    static let rowContentHeight: CGFloat = 34
+    static let rowPadding: CGFloat = 9
+    static let rowSpacing: CGFloat = 6
+    static let edgeInset: CGFloat = 2
+
+    static let viewportHeight = visibleRows * (rowContentHeight + rowPadding * 2)
+        + (visibleRows - 1) * rowSpacing
+        + edgeInset * 2
+}
+
 private struct StandaloneProviderRowView: View {
     let descriptor: BuiltInProviderDescriptor
     let isActive: Bool
     let isDetected: Bool
     let isKeychainSaved: Bool
-    let isImportedLive: Bool
     @Binding var isEnabled: Bool
     let onSelect: () -> Void
 
@@ -2105,11 +1519,6 @@ private struct StandaloneProviderRowView: View {
                                     text: "Keychain",
                                     tint: DS.Colors.tealText(for: colorScheme)
                                 )
-                            } else if isImportedLive {
-                                ProviderStatusBadge(
-                                    text: "Imported",
-                                    tint: Color.secondary
-                                )
                             }
                         }
 
@@ -2135,80 +1544,12 @@ private struct StandaloneProviderRowView: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
-        .appleInsetSurface(isHighlighted: isHovered, cornerRadius: DS.Radius.inset, padding: 9)
-        .onHover { hovering in
-            withAnimation(DS.Motion.resolved(DS.Motion.hover, reduceMotion: reduceMotion)) {
-                isHovered = hovering
-            }
-        }
-    }
-}
-
-private struct CatalogProviderRowView: View {
-    let entry: CodexBarProviderEntry
-    let isBusy: Bool
-    @Binding var isEnabled: Bool
-    let onSelect: () -> Void
-
-    @State private var isHovered = false
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 9) {
-            Button(action: onSelect) {
-                HStack(spacing: 8) {
-                    ProviderIconWell(
-                        providerID: entry.providerID,
-                        iconSize: 16,
-                        containerSize: 26,
-                        cornerRadius: DS.Radius.control
-                    )
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.displayName)
-                            .font(DS.Typography.bodyMedium)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-
-                        HStack(spacing: 4) {
-                            if entry.authentication.supportsConfigAPIKey {
-                                ProviderCapabilityPill(text: "API")
-                            }
-                            if entry.supportsOAuth {
-                                ProviderCapabilityPill(text: "OAuth")
-                            }
-                            if entry.supportsCLI {
-                                ProviderCapabilityPill(text: "CLI")
-                            }
-                            if entry.authentication.supportsConfigCookieHeader {
-                                ProviderCapabilityPill(text: "Cookie")
-                            }
-                        }
-                    }
-
-                    Spacer(minLength: 4)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(isHovered ? Color.primary.opacity(0.85) : Color.primary.opacity(0.45))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if isBusy {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(width: 34)
-            } else {
-                Toggle("Enable \(entry.displayName)", isOn: $isEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-            }
-        }
-        .appleInsetSurface(isHighlighted: isHovered, cornerRadius: DS.Radius.inset, padding: 9)
+        .frame(height: ProviderListMetrics.rowContentHeight)
+        .appleInsetSurface(
+            isHighlighted: isHovered,
+            cornerRadius: DS.Radius.inset,
+            padding: ProviderListMetrics.rowPadding
+        )
         .onHover { hovering in
             withAnimation(DS.Motion.resolved(DS.Motion.hover, reduceMotion: reduceMotion)) {
                 isHovered = hovering

@@ -367,12 +367,9 @@ struct ProviderDetailPanelView: View {
         let matchedConversation: ConversationCostSummary? = {
             guard !conversations.isEmpty else { return nil }
             if let active {
-                if let exact = conversations.first(where: { conv in
-                    let prefix = "\(providerID.rawValue):"
-                    let rawID = conv.id.hasPrefix(prefix) ? String(conv.id.dropFirst(prefix.count)) : conv.id
-                    let titleShort = conv.title.hasPrefix("Session ") ? String(conv.title.dropFirst("Session ".count)) : rawID
-                    return ConversationCostService.matchesShortID(active.sessionID, shortID: rawID)
-                        || ConversationCostService.matchesShortID(active.sessionID, shortID: titleShort)
+                let conversationID = "\(providerID.rawValue):\(active.sessionID)"
+                if let exact = conversations.first(where: {
+                    $0.id.caseInsensitiveCompare(conversationID) == .orderedSame
                 }) {
                     return exact
                 }

@@ -18,7 +18,7 @@ final class BuiltInProviderCatalogTests: XCTestCase {
         }
     }
 
-    func testDetectsLocalCLIsAndHomeDirectoriesWithoutCodexBarDependency() throws {
+    func testDetectsLocalCLIsAndHomeDirectories() throws {
         let fm = FileManager.default
         let tempHome = fm.temporaryDirectory.appendingPathComponent("BuiltInCatalogTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: tempHome) }

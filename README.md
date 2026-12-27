@@ -68,7 +68,7 @@
 
 ### Option 1: GitHub Releases (Recommended)
 
-Download `AIStatsBar-1.0.2-arm64.dmg` (or `.zip`) and verify against `SHA256SUMS.txt` on the [GitHub Releases](https://github.com/umikabu/AIStatsBar/releases/latest) page, then drag `AIStatsBar.app` into `/Applications`.
+Download `AIStatsBar-1.1.0-arm64.dmg` (or `.zip`) and verify against `SHA256SUMS.txt` on the [GitHub Releases](https://github.com/umikabu/AIStatsBar/releases/latest) page, then drag `AIStatsBar.app` into `/Applications`.
 
 > **Gatekeeper Note (Ad-Hoc / Unsigned Releases):** Until a `Developer ID Application` certificate and Apple Notarization are configured, macOS may show a first-launch Gatekeeper prompt on downloaded `.dmg`/`.zip` builds. Allow the app via **System Settings → Privacy & Security → Open Anyway**, or build locally from source below.
 
@@ -83,11 +83,11 @@ open ./dist/AIStatsBar.app
 
 ### Option 3: Homebrew Cask
 
-A release-ready cask template lives at [Packaging/Homebrew/aistatsbar.rb](Packaging/Homebrew/aistatsbar.rb) (and updates automatically on tag releases when `HOMEBREW_TAP_TOKEN` is configured for `umikabu/homebrew-tap`):
-
 ```bash
-brew install --cask aistatsbar
+brew install --cask umikabu/tap/aistatsbar
 ```
+
+The cask lives in [umikabu/homebrew-tap](https://github.com/umikabu/homebrew-tap). The Gatekeeper note above applies to Homebrew installs too.
 
 ---
 
@@ -96,11 +96,11 @@ brew install --cask aistatsbar
 - **Concentric Double Rings & Sustainable Pace Ticks:** Outer cyan ring tracks Weekly / long-term remaining quota, inner green ring tracks 5-hour / Session quota; every progress bar overlays a vertical sustainable-pace tick (`RateWindow.paceProjection`) showing percentage reserve/deficit and linear depletion ETA.
 - **Multi-Provider 5h Menu Bar Strip:** Track up to 6 selectable/reorderable providers side-by-side (`Logo + Ring`, `Provider Logo`, or `Concentric Ring`) rendered as one Retina `NSImage`, with optional reset countdowns (`(3h42m)`) and live active context percentage (`ctx 21.8%`).
 - **Live Active Session Context & Subagent Tracking:** Polls local transcripts for Claude, Codex, Antigravity, Copilot, OpenCode, and Gemini CLI — tracking context window usage, calibrated auto-compact thresholds, and running child subagents.
-- **Hover Cost Detail (`This Session | Day | Week | Month`) & Conversations:** Hover any provider card for a Liquid Glass side panel backed by full-history (`--period all`) cost logs with `Tokens | Cost` switching, model shares, `Avg $/day` & `$/1M`, project totals, and clickable per-conversation drilldowns.
+- **Hover Cost Detail (`This Session | Day | Week | Month`) & Conversations:** Hover any provider card for a Liquid Glass side panel backed by full-history cost logs computed from local transcripts with `Tokens | Cost` switching, model shares, `Avg $/day` & `$/1M`, project totals, and clickable per-conversation drilldowns.
 - **MCP & Built-in Tools Activity Hub:** Scans up to 1 year of local Claude, Antigravity, and deduplicated Codex JSONL/SQLite history (`~/.codex/thread_history_1.sqlite`) for MCP server calls and semantic built-in tool categories (`Shell`, `Files`, `Web`, `Agents`, `Other`), pairing 4-layer metadata resolution (`LocalMCPMetadataResolver`) from Antigravity `instructions.md` & lazy schemas, plugin manifests, local `package.json`, and `catalog.json`.
 - **Source Control Hub & Branch DAG:** Auto-discovers local Git repositories from AI sessions (merging linked worktrees into their canonical repo), renders a SwiftUI `Canvas` topological branch DAG, and attributes commits across 4 layers (Git trailers, author/committer signatures, local AI session SHA correlation, and local CLI).
 - **Per-Provider Live Service Status:** Polls **incident.io**, **Atlassian Statuspage v2**, **Google Cloud / Workspace** feeds, and **HTTP liveness probes** for real-time component hierarchies and active incidents.
-- **Hybrid Multi-Account & Easy Switch:** Connect 2+ accounts per provider via CodexBar `tokenAccounts`, isolated standalone CLI profiles (`CLAUDE_CONFIG_DIR` / `CODEX_HOME`), or multiple Keychain keys; switch inline via card pills and launch isolated terminals or update `active-profile.sh` defaults in one click.
+- **Hybrid Multi-Account & Easy Switch:** Connect 2+ accounts per provider via isolated standalone CLI profiles (`CLAUDE_CONFIG_DIR` / `CODEX_HOME`), or multiple Keychain keys; switch inline via card pills and launch isolated terminals or update `active-profile.sh` defaults in one click.
 - **Parametric Catalog & 15-Day OTA Sync:** Model context windows, auto-compact heuristics, API pricing (`$/1M`), presets, and status feed URLs live in [catalog.json](Sources/AIStatsBarCore/Resources/catalog.json) (`Catalog/catalog.schema.json`) with automatic 15-day HTTPS OTA updates (`0600`) and anti-downgrade guards.
 - **Apple-Native Liquid Glass UI:** Shared `DesignSystem` layer (`DS` tokens & `GlassComponents`) using native macOS 26 `NSGlassEffectView` floating panels and `GlassEffectContainer` controls with macOS 14–15 translucent fallbacks.
 
@@ -112,14 +112,14 @@ brew install --cask aistatsbar
 | --- | --- | --- |
 | **Native & CLI Quotas** | **Antigravity** (`Gemini` + `Claude & GPT`), **Claude**, **Codex**, **Gemini CLI**, **OpenCode**, **Copilot** | Local CLIs (`agy`, `claude`, `codex`, `gemini`), local logs/SQLite, OAuth 2.0 PKCE |
 | **Direct Keychain APIs** | **Z.AI / GLM**, **Kimi / Moonshot**, **OpenRouter**, **DeepSeek**, **OpenAI**, **Anthropic**, **Custom** | macOS Keychain (`ThisDeviceOnly`), HTTPS preset endpoints |
-| **CodexBar Ecosystem** | **115+ Providers** (Cursor, Windsurf, Grok / xAI, Groq, Mistral, Perplexity, Bedrock, Vertex AI, Ollama, v0, Vercel, etc.) | Optional **Import from CodexBar** toggle in Settings |
+| **One-Time Import** | **Z.AI**, **Kimi / Moonshot**, **OpenRouter**, **DeepSeek**, **OpenAI** API keys saved in CodexBar | **Manage Providers → Import** copies them to the Keychain; CodexBar is never run or required |
 
 ---
 
 ## Developer Commands
 
 ```bash
-# Run unit tests (156 tests)
+# Run unit tests (165 tests)
 swift test
 
 # Build debug binaries
@@ -161,7 +161,7 @@ NOTARY_PROFILE="AC_NOTARY_PROFILE" \
 - **Maintenance Automation:** See [Docs/MAINTENANCE_PROMPT.md](Docs/MAINTENANCE_PROMPT.md) and `./Scripts/publish-catalog-update.sh` (`--mode catalog-only` or `--mode release`).
 - **Release Workflow Secrets (`.github/workflows/release.yml`):** Supports `DEVELOPER_ID_CERTIFICATE_P12`, `DEVELOPER_ID_CERTIFICATE_PASSWORD`, `DEVELOPER_ID_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`, and `HOMEBREW_TAP_TOKEN`.
 
-See [VERSION](VERSION) (`1.0.2`), [PROJECT_SPECS.md](PROJECT_SPECS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [LICENSE](LICENSE).
+See [VERSION](VERSION) (`1.1.0`), [PROJECT_SPECS.md](PROJECT_SPECS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [LICENSE](LICENSE).
 
 ---
 

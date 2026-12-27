@@ -3,7 +3,6 @@ import Foundation
 /// Origin category for an individual account snapshot under a provider.
 public enum AccountSourceKind: String, Codable, Equatable, Sendable {
     case primary
-    case codexBarTokenAccount
     case managedCLIProfile
     case customKeychain
 }
@@ -173,47 +172,6 @@ public struct ManagedAccountProfile: Identifiable, Codable, Equatable, Sendable 
             }
         }
         return label
-    }
-}
-
-/// Redacted token-account metadata discovered from CodexBar configuration.
-public struct CodexBarTokenAccountInfo: Identifiable, Codable, Equatable, Sendable {
-    public let id: String
-    public let providerID: ProviderID
-    public let label: String
-    public let externalIdentifier: String?
-    public let index: Int
-    public let isActive: Bool
-
-    public init(
-        id: String,
-        providerID: ProviderID,
-        label: String,
-        externalIdentifier: String? = nil,
-        index: Int,
-        isActive: Bool
-    ) {
-        self.id = id
-        self.providerID = providerID
-        self.label = label
-        let trimmedExt = externalIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.externalIdentifier = (trimmedExt?.isEmpty == false) ? trimmedExt : nil
-        self.index = index
-        self.isActive = isActive
-    }
-
-    public var normalizedAccountKey: String {
-        if let externalIdentifier {
-            let trimmed = externalIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                return trimmed.lowercased()
-            }
-        }
-        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedLabel.isEmpty {
-            return trimmedLabel.lowercased()
-        }
-        return id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 }
 

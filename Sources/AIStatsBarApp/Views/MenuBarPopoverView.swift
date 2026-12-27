@@ -307,7 +307,7 @@ struct MenuBarPopoverView: View {
                                 helpText: "Refresh quotas"
                             ) {
                                 Task {
-                                    await store.refresh()
+                                    await store.refresh(force: true)
                                 }
                             }
                         }
@@ -607,6 +607,17 @@ struct MenuBarPopoverView: View {
 
     private var cardsStack: some View {
         VStack(spacing: DS.Spacing.md) {
+            if store.permissions.needsAttention {
+                AppleNoticeBanner(
+                    text: "AIStatsBar needs a permission to show everything.",
+                    tone: .warning,
+                    symbolOverride: "lock.fill",
+                    actionTitle: "Review"
+                ) {
+                    OnboardingWindow.show(store: store, steps: [.permissions])
+                }
+            }
+
             if let message = store.transientBannerMessage {
                 AppleNoticeBanner(
                     text: message,
@@ -674,7 +685,6 @@ struct MenuBarPopoverView: View {
                     activeManagedProfile: activeProfile,
                     isActiveCLIDefault: isActiveDefault,
                     activeAccountCustomTag: activeCustomTag,
-                    hasCodexBarApp: store.isCodexBarAppInstalled,
                     sessionContexts: store.cardSessionContexts(for: providerID),
                     collapseAdditionalSessions: store.selectedFilter == .all,
                     costSnapshot: store.costSnapshot(for: providerID),
@@ -723,9 +733,6 @@ struct MenuBarPopoverView: View {
                     },
                     onCopyExport: { profile in
                         store.copyShellExport(providerID: providerID, profile: profile)
-                    },
-                    onOpenCodexBar: {
-                        _ = store.openCodexBarApp()
                     },
                     onAddAccount: {
                         store.openAddAccount(for: providerID)
@@ -891,7 +898,7 @@ struct MenuBarPopoverView: View {
 
             Button("Refresh Now") {
                 Task {
-                    await store.refresh()
+                    await store.refresh(force: true)
                 }
             }
             .appleGlassButtonStyle(prominent: true)

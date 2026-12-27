@@ -510,6 +510,7 @@ public final class LocalMCPMetadataResolver: Sendable {
     private let codexPluginsCacheDirectory: URL
     private let claudeInstalledPluginsURL: URL
     private let homeDirectory: URL
+    private let folderAccess: FolderAccessStore
     private let catalogProvider: @Sendable () -> ParametricCatalog
     private let fileCacheLock = OSAllocatedUnfairLock<FileCacheState>(initialState: FileCacheState())
 
@@ -519,8 +520,10 @@ public final class LocalMCPMetadataResolver: Sendable {
         codexPluginsCacheDirectory: URL? = nil,
         claudeInstalledPluginsURL: URL? = nil,
         homeDirectory: URL? = nil,
+        folderAccess: FolderAccessStore = .shared,
         catalogProvider: (@Sendable () -> ParametricCatalog)? = nil
     ) {
+        self.folderAccess = folderAccess
         let resolvedHome = homeDirectory ?? FileManager.default.homeDirectoryForCurrentUser
         self.homeDirectory = resolvedHome
         self.antigravityMCPDirectory = antigravityMCPDirectory
@@ -1013,7 +1016,7 @@ public final class LocalMCPMetadataResolver: Sendable {
         }
 
         let fm = FileManager.default
-        guard fm.fileExists(atPath: rawURL.path) else {
+        guard folderAccess.allowsReading(rawURL.path), fm.fileExists(atPath: rawURL.path) else {
             return nil
         }
 

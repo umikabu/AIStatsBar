@@ -797,9 +797,7 @@ struct AddAccountView: View {
                         }
                         Text(
                             hasHealthyConnection
-                                ? (store.isCodexBarAppInstalled
-                                    ? "Antigravity CLI tracks one active session. Add extra Google accounts in CodexBar to monitor multiple accounts side by side."
-                                    : "Antigravity CLI tracks one active Google account at a time.")
+                                ? "Antigravity CLI tracks one active Google account at a time."
                                 : "Sign in with Google via the official `agy` CLI to track Gemini and Claude/GPT pools."
                         )
                         .font(DS.Typography.caption)
@@ -824,30 +822,6 @@ struct AddAccountView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .appleGlassButtonStyle(prominent: true, controlSize: .regular)
-            } else if store.isCodexBarAppInstalled {
-                Button {
-                    if !store.openCodexBarApp() {
-                        statusError = "Could not open CodexBar.app."
-                    }
-                } label: {
-                    Text("Add Extra Account in CodexBar")
-                        .font(DS.Typography.bodyMedium)
-                        .frame(maxWidth: .infinity)
-                }
-                .appleGlassButtonStyle(prominent: true, controlSize: .regular)
-
-                Button {
-                    if isInstalled {
-                        triggerAntigravitySignIn(command: "agy")
-                    } else {
-                        NSWorkspace.shared.open(docsURL)
-                    }
-                } label: {
-                    Text(isInstalled ? "Switch Active agy Session" : "Get Antigravity CLI")
-                        .font(DS.Typography.bodyMedium)
-                        .frame(maxWidth: .infinity)
-                }
-                .appleGlassButtonStyle(prominent: false, controlSize: .regular)
             } else {
                 Button {
                     if isInstalled {

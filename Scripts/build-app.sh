@@ -17,9 +17,17 @@ GITHUB_REPO="${GITHUB_REPO:-umikabu/AIStatsBar}"
 REPOSITORY_URL="${AI_STATS_BAR_REPOSITORY_URL:-https://github.com/${GITHUB_REPO}}"
 CATALOG_URL="${AI_STATS_BAR_CATALOG_URL:-https://raw.githubusercontent.com/${GITHUB_REPO}/main/Sources/AIStatsBarCore/Resources/catalog.json}"
 RELEASES_API_URL="${AI_STATS_BAR_RELEASES_API_URL:-https://api.github.com/repos/${GITHUB_REPO}/releases/latest}"
+# macOS ties permissions to the signature. An ad-hoc one changes with every build, so each new build would
+# ask for everything again; use the certificate on this Mac when there is one.
+if [[ -z "${SIGN_IDENTITY:-}" ]]; then
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+        | awk '/Developer ID Application|Apple Development/ && !found { print $2; found = 1 }')"
+fi
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+BUNDLE_IDENTIFIER="${BUNDLE_IDENTIFIER:-com.umikabu.aistatsbar}"
+FOLDER_USAGE="AIStatsBar reads the branches and commits of your AI projects in this folder."
 ENTITLEMENTS_FILE="${ENTITLEMENTS_FILE:-}"
-DIST_DIR="${PROJECT_ROOT}/dist"
+DIST_DIR="${DIST_DIR:-${PROJECT_ROOT}/dist}"
 APP_DIR="${DIST_DIR}/${APP_NAME}.app"
 CONTENTS_DIR="${APP_DIR}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
@@ -105,7 +113,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.umikabu.aistatsbar</string>
+    <string>${BUNDLE_IDENTIFIER}</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
@@ -124,6 +132,18 @@ cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>${FOLDER_USAGE}</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>${FOLDER_USAGE}</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>${FOLDER_USAGE}</string>
+    <key>NSFileProviderDomainUsageDescription</key>
+    <string>${FOLDER_USAGE}</string>
+    <key>NSNetworkVolumesUsageDescription</key>
+    <string>${FOLDER_USAGE}</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>${FOLDER_USAGE}</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>

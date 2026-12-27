@@ -12,6 +12,7 @@
 ## Security Architecture Summary
 
 - **Zero Telemetry:** AIStatsBar collects no analytics, crash pings, or usage telemetry. Network traffic goes strictly to provider APIs you configure, public provider status pages, and optional GitHub Releases / catalog sync endpoints.
+- **Permissions:** AIStatsBar reads projects in Documents, Desktop, Downloads, iCloud Drive or external disks only after you press **Allow** for that folder. Background refreshes never open a Keychain or folder dialog.
 - **Credential Storage:** API keys and OAuth tokens are stored atomically in the macOS Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, never synced to iCloud Keychain unless explicitly configured by OS policy).
 - **Loopback OAuth 2.0 PKCE:** Binds strictly to IPv4 `127.0.0.1` with constant-time `state` verification and hardened HTTP response headers.
 - **Transport Hardening:** Ephemeral `URLSession` (`urlCache = nil`, no cookies), strict HTTPS enforcement, HTTPS-to-HTTP redirect blocking, and cross-origin authorization header stripping.

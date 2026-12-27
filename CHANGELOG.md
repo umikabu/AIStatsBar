@@ -3,6 +3,28 @@
 All notable changes to **AIStatsBar** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.1.0] - 2026-12-27
+
+### Added
+- **First-launch setup:** Three short steps show the permissions AIStatsBar can use and ask for each one when you press **Allow**. Reopen them from **Settings → Permissions**.
+- **Homebrew:** Install with `brew install --cask umikabu/tap/aistatsbar`.
+
+### Changed
+- **CodexBar is no longer required:** Claude limits come from the official `claude` CLI, Codex limits from `codex app-server`, and cost history from local transcripts. A slow or failed CLI call keeps the last reading for up to 30 minutes instead of showing an error.
+- **Import from CodexBar** is now a one-time copy of saved API keys into the Keychain. AIStatsBar never runs the `codexbar` command.
+- Limits no longer wait for the cost scan, and **Refresh** always queries the CLIs again.
+
+### Removed
+- CodexBar-backed quotas for providers AIStatsBar can't query itself, and CodexBar token accounts.
+
+### Fixed
+- macOS permission dialogs no longer appear on their own. Background refreshes skip Keychain items and guarded folders (Documents, Desktop, Downloads, iCloud Drive, external disks) until you allow them.
+- Local builds are signed with the developer certificate on the Mac when there is one, so macOS keeps permissions across rebuilds.
+- The provider list in **Manage Providers** shows whole rows instead of cutting the last one in half.
+- Corrected catalog prices for Claude Fable 5.2 cache reads and several GPT-5.x / GPT-6 models; 1-hour cache writes are priced separately.
+
 ## [1.0.2] - 2026-12-23
 
 ### Added

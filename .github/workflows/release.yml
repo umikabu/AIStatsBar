@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   package-and-publish:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -128,7 +128,7 @@ jobs:
             if [[ "${{ steps.pkg.outputs.notarized }}" == "true" ]]; then
               echo "- Signed with Developer ID Application and notarized by Apple."
             else
-              echo "- **Unsigned / ad-hoc build:** On first launch, allow via **System Settings -> Privacy & Security -> Open Anyway** (or install via Homebrew)."
+              echo "- **Unsigned / ad-hoc build:** On first launch, allow via **System Settings -> Privacy & Security -> Open Anyway**. This also applies to Homebrew installs."
             fi
             echo ""
             echo "### SHA-256 Checksums"

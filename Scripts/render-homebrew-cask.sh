@@ -25,7 +25,7 @@ cask "aistatsbar" do
   desc "Native macOS menu bar monitor for AI provider quotas, session context, costs, and MCP tools"
   homepage "https://github.com/${GITHUB_REPO}"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
   depends_on arch: :arm64
 
   app "AIStatsBar.app"

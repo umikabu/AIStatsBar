@@ -2,7 +2,7 @@ import os
 import XCTest
 @testable import AIStatsBarCore
 
-private final class MockClaudeMetadataProcessRunner: ProcessRunning {
+private final class MockClaudeMetadataProcessRunner: ProcessRunning, InteractiveProcessRunning {
     private let handler: @Sendable (String, [String], [String: String]?) throws -> ProcessOutput
     private let lock = OSAllocatedUnfairLock(initialState: [[String]]())
 
@@ -19,6 +19,23 @@ private final class MockClaudeMetadataProcessRunner: ProcessRunning {
     ) async throws -> ProcessOutput {
         lock.withLock { $0.append(arguments) }
         return try handler(executablePath, arguments, environment)
+    }
+
+    func runUntilComplete(
+        executablePath: String,
+        arguments: [String],
+        environment: [String: String]?,
+        standardInput: Data,
+        timeout: TimeInterval,
+        isComplete: @escaping @Sendable (Data) -> Bool
+    ) async throws -> ProcessOutput {
+        try await run(
+            executablePath: executablePath,
+            arguments: arguments,
+            environment: environment,
+            standardInput: standardInput,
+            timeout: timeout
+        )
     }
 }
 
@@ -209,7 +226,7 @@ final class ClaudeAccountMetadataTests: XCTestCase {
             status: .ok,
             accountKey: "token-2",
             accountLabel: "Token 2",
-            accountSourceKind: .codexBarTokenAccount
+            accountSourceKind: .managedCLIProfile
         )
         let tokenAccountMismatchedEmail = ProviderQuotaSnapshot(
             providerID: .claude,
@@ -219,7 +236,7 @@ final class ClaudeAccountMetadataTests: XCTestCase {
             status: .ok,
             accountKey: "token-3",
             accountLabel: "Token 3",
-            accountSourceKind: .codexBarTokenAccount
+            accountSourceKind: .managedCLIProfile
         )
         let tokenAccountMatchingEmail = ProviderQuotaSnapshot(
             providerID: .claude,
@@ -229,7 +246,7 @@ final class ClaudeAccountMetadataTests: XCTestCase {
             status: .ok,
             accountKey: "token-1",
             accountLabel: "Token 1",
-            accountSourceKind: .codexBarTokenAccount
+            accountSourceKind: .managedCLIProfile
         )
 
         let enriched = ClaudeAccountMetadataReader.enrichClaudeSnapshots(
@@ -257,29 +274,14 @@ final class ClaudeAccountMetadataTests: XCTestCase {
         XCTAssertNil(enriched[7].planName)
         XCTAssertEqual(enriched[8].planName, "Pro")
 
-        // Verify CodexBarCLIAdapter invokes claudeMetadataProvider when Claude planName is nil.
-        let usagePayload = """
-        [
-          {
-            "provider": "claude",
-            "source": "web",
-            "usage": {
-              "accountEmail": "user@example.com",
-              "primary": { "usedPercent": 12, "windowMinutes": 300 }
-            }
-          }
-        ]
-        """
-        let runner = MockClaudeMetadataProcessRunner { _, arguments, _ in
-            if arguments == ["usage", "--format", "json"] {
-                return ProcessOutput(stdout: Data(usagePayload.utf8), stderr: Data(), exitCode: 0)
-            }
-            return ProcessOutput(stdout: Data("{\"providers\":[]}".utf8), stderr: Data(), exitCode: 0)
+        // The adapter labels the primary account with the locally stored plan.
+        let runner = MockClaudeMetadataProcessRunner { _, _, _ in
+            ProcessOutput(stdout: Data(#"{"result":"Current session: 12% used"}"#.utf8), stderr: Data(), exitCode: 0)
         }
-        let adapter = CodexBarCLIAdapter(
-            executablePath: "/mock/codexbar",
+        let adapter = ClaudeCLIUsageAdapter(
+            executablePathProvider: { "/mock/claude" },
             runner: runner,
-            claudeMetadataProvider: { metadata }
+            metadataProvider: { metadata }
         )
         let fetched = try await adapter.fetchSnapshots()
         XCTAssertEqual(fetched.first?.providerID, .claude)
@@ -355,33 +357,16 @@ final class ClaudeAccountMetadataTests: XCTestCase {
             hasKeychainCredential: false
         )
 
-        // 1. Mock `codexbar --source cli` omitting `loginMethod` -> enriched to `Pro`.
-        let cliPayloadWithoutPlan = """
-        [
-          {
-            "provider": "claude",
-            "source": "cli",
-            "rateWindowLabels": {
-              "primary": "5-hour",
-              "secondary": "Weekly"
-            },
-            "usage": {
-              "accountEmail": "pro.user@example.com",
-              "primary": { "usedPercent": 10, "windowMinutes": 300 },
-              "secondary": { "usedPercent": 20, "windowMinutes": 10080 }
-            }
-          }
-        ]
-        """
+        // 1. `/usage` reports no plan, so the one stored in the profile directory is used.
         let successRunner = MockClaudeMetadataProcessRunner { _, _, _ in
-            ProcessOutput(stdout: Data(cliPayloadWithoutPlan.utf8), stderr: Data(), exitCode: 0)
+            ProcessOutput(stdout: Data(#"{"result":"Current session: 10% used"}"#.utf8), stderr: Data(), exitCode: 0)
         }
         let adapter = ManagedAccountProfileAdapter(
             profilesProvider: { [profile] },
             activeCLIDefaultsProvider: { [.claude: profileID] },
             secretStore: InMemorySecretStore(),
             runner: successRunner,
-            codexBarExecutablePathProvider: { "/mock/codexbar" },
+            claudeExecutablePathProvider: { "/mock/claude" },
             switchService: switchService
         )
         let cliSnapshots = try await adapter.fetchSnapshots()
@@ -391,14 +376,14 @@ final class ClaudeAccountMetadataTests: XCTestCase {
 
         // 2. Failing runner fallback readiness snapshot -> receives detected `Pro` instead of `"CLI Profile"`.
         let failingRunner = MockClaudeMetadataProcessRunner { _, _, _ in
-            throw ProcessRunnerError.nonZeroExit(command: "codexbar", exitCode: 1, stderr: "CLI error")
+            throw ProcessRunnerError.nonZeroExit(command: "claude", exitCode: 1, stderr: "CLI error")
         }
         let fallbackAdapter = ManagedAccountProfileAdapter(
             profilesProvider: { [profile] },
             activeCLIDefaultsProvider: { [.claude: profileID] },
             secretStore: InMemorySecretStore(),
             runner: failingRunner,
-            codexBarExecutablePathProvider: { "/mock/codexbar" },
+            claudeExecutablePathProvider: { "/mock/claude" },
             switchService: switchService
         )
         let fallbackSnapshots = try await fallbackAdapter.fetchSnapshots()
@@ -412,7 +397,7 @@ final class ClaudeAccountMetadataTests: XCTestCase {
             activeCLIDefaultsProvider: { [:] },
             secretStore: InMemorySecretStore(),
             runner: failingRunner,
-            codexBarExecutablePathProvider: { "/mock/codexbar" },
+            claudeExecutablePathProvider: { "/mock/claude" },
             switchService: switchService
         )
         let mismatchedSnapshots = try await mismatchedAdapter.fetchSnapshots()

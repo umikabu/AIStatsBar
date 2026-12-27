@@ -1,21 +1,23 @@
 import Foundation
 import AIStatsBarCore
 
-let codexBarAdapter = CodexBarCLIAdapter()
+let claudeAdapter = ClaudeCLIUsageAdapter()
+let codexAdapter = CodexCLIUsageAdapter()
 let antigravityAdapter = AntigravityCLIAdapter()
-let costAdapter = CodexBarCostAdapter()
 
 do {
-    async let codexBarSnapshots = codexBarAdapter.fetchSnapshots()
+    async let claudeSnapshots = claudeAdapter.fetchSnapshots()
+    async let codexSnapshots = codexAdapter.fetchSnapshots()
     async let antigravitySnapshots = antigravityAdapter.fetchSnapshots()
-    async let costSnapshots = costAdapter.fetchCostSnapshots()
+    async let costSnapshots = LocalUsageCostScanner.shared.costSnapshots()
 
     let merged = SnapshotMerger.merge([
-        try await codexBarSnapshots,
+        try await claudeSnapshots,
+        try await codexSnapshots,
         try await antigravitySnapshots
     ])
     let costByProvider = Dictionary(
-        uniqueKeysWithValues: ((try? await costSnapshots) ?? []).map { ($0.providerID, $0) }
+        uniqueKeysWithValues: await costSnapshots.map { ($0.providerID, $0) }
     )
 
     let now = Date()

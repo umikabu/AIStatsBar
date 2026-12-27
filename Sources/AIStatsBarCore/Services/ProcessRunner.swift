@@ -77,8 +77,23 @@ public extension ProcessRunning {
     }
 }
 
+/// Subprocess invocation for line-based request/response servers (e.g. `codex app-server`) that exit
+/// as soon as stdin closes, so stdin has to stay open until every awaited reply has arrived.
+public protocol InteractiveProcessRunning: Sendable {
+    /// Writes `standardInput`, keeps stdin open, and terminates the process once `isComplete`
+    /// accepts the stdout collected so far.
+    func runUntilComplete(
+        executablePath: String,
+        arguments: [String],
+        environment: [String: String]?,
+        standardInput: Data,
+        timeout: TimeInterval,
+        isComplete: @escaping @Sendable (Data) -> Bool
+    ) async throws -> ProcessOutput
+}
+
 /// Timeout-safe and cancellation-safe async subprocess runner using Foundation `Process`.
-public final class ProcessRunner: ProcessRunning {
+public final class ProcessRunner: ProcessRunning, InteractiveProcessRunning {
     private struct ExecutionState: Sendable {
         var stdoutData = Data()
         var stderrData = Data()
@@ -396,6 +411,42 @@ public final class ProcessRunner: ProcessRunning {
         standardInput: Data? = nil,
         timeout: TimeInterval = 20
     ) async throws -> ProcessOutput {
+        try await execute(
+            executablePath: executablePath,
+            arguments: arguments,
+            environment: environment,
+            standardInput: standardInput,
+            timeout: timeout,
+            isComplete: nil
+        )
+    }
+
+    public func runUntilComplete(
+        executablePath: String,
+        arguments: [String],
+        environment: [String: String]?,
+        standardInput: Data,
+        timeout: TimeInterval,
+        isComplete: @escaping @Sendable (Data) -> Bool
+    ) async throws -> ProcessOutput {
+        try await execute(
+            executablePath: executablePath,
+            arguments: arguments,
+            environment: environment,
+            standardInput: standardInput,
+            timeout: timeout,
+            isComplete: isComplete
+        )
+    }
+
+    private func execute(
+        executablePath: String,
+        arguments: [String],
+        environment: [String: String]?,
+        standardInput: Data?,
+        timeout: TimeInterval,
+        isComplete: (@Sendable (Data) -> Bool)?
+    ) async throws -> ProcessOutput {
         if Task.isCancelled {
             throw ProcessRunnerError.cancelled
         }
@@ -410,11 +461,11 @@ public final class ProcessRunner: ProcessRunning {
         process.environment = environment ?? Self.defaultEnvironment()
         process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
 
-        var stdinPipe: Pipe?
-        if standardInput != nil {
-            let pipe = Pipe()
-            process.standardInput = pipe
-            stdinPipe = pipe
+        let stdinPipe: Pipe? = standardInput == nil ? nil : Pipe()
+        if let stdinPipe {
+            // A child that exits before reading must surface as EPIPE, not kill this app with SIGPIPE.
+            _ = fcntl(stdinPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            process.standardInput = stdinPipe
         } else {
             process.standardInput = FileHandle.nullDevice
         }
@@ -494,10 +545,18 @@ public final class ProcessRunner: ProcessRunning {
                 stateLock.withLock { $0.stdoutEOF = true }
                 tryCompleteNormalExit()
             } else {
-                stateLock.withLock { state in
+                let collected: Data = stateLock.withLock { state in
                     let remaining = maxStdoutBytes - state.stdoutData.count
                     if remaining > 0 {
                         state.stdoutData.append(contentsOf: chunk.prefix(remaining))
+                    }
+                    return state.stdoutData
+                }
+                if let isComplete, isComplete(collected) {
+                    finishWithOutcome(.success(ProcessOutput(stdout: collected, stderr: Data(), exitCode: 0)))
+                    try? stdinPipe?.fileHandleForWriting.close()
+                    if process.isRunning {
+                        process.terminate()
                     }
                 }
             }
@@ -560,7 +619,9 @@ public final class ProcessRunner: ProcessRunning {
             try process.run()
             if let inputData = standardInput, let stdinPipe {
                 try? stdinPipe.fileHandleForWriting.write(contentsOf: inputData)
-                try? stdinPipe.fileHandleForWriting.close()
+                if isComplete == nil {
+                    try? stdinPipe.fileHandleForWriting.close()
+                }
             }
         } catch {
             stdoutPipe.fileHandleForReading.readabilityHandler = nil
@@ -580,6 +641,9 @@ public final class ProcessRunner: ProcessRunning {
             if shouldTerminate {
                 if process.isRunning {
                     process.terminate()
+                }
+                if isComplete != nil {
+                    try? stdinPipe?.fileHandleForWriting.close()
                 }
                 finishWithOutcome(.failure(.timedOut(command: commandName, timeoutSeconds: timeout)))
             }

@@ -523,6 +523,7 @@ public struct ParametricCatalog: Equatable, Codable, Sendable {
         inputTokens: Int,
         cacheReadTokens: Int,
         cacheWriteTokens: Int = 0,
+        cacheWrite1hTokens: Int = 0,
         outputTokens: Int
     ) -> Double? {
         guard let entry = pricing(forModel: modelName) else { return nil }
@@ -537,6 +538,8 @@ public struct ParametricCatalog: Equatable, Codable, Sendable {
         let cost = (safeInput * entry.inputPerMillionUSD
             + safeCacheRead * cacheReadRate
             + safeCacheWrite * cacheWriteRate
+            // 1-hour cache writes bill at 2x base input; `cacheWriteRate` is the 5-minute tier.
+            + Double(max(0, cacheWrite1hTokens)) * entry.inputPerMillionUSD * 2
             + safeOutput * entry.outputPerMillionUSD) / 1_000_000.0
         return cost.isFinite ? max(0, cost) : nil
     }
@@ -1031,17 +1034,20 @@ public final class ParametricCatalogStore: Sendable {
         let fm = FileManager.default
         let anchorBundle = Bundle(for: BundleAnchor.self)
 
+        // SwiftPM lays resource bundles out flat or with Contents/Resources depending on the toolchain.
+        func catalogInModuleBundle(in directory: URL?) -> URL? {
+            directory
+                .flatMap { Bundle(url: $0.appendingPathComponent("AIStatsBar_AIStatsBarCore.bundle", isDirectory: true)) }?
+                .url(forResource: "catalog", withExtension: "json")
+        }
+
         var candidates: [URL?] = [
             Bundle.main.url(forResource: "catalog", withExtension: "json"),
-            Bundle.main.resourceURL?.appendingPathComponent("AIStatsBar_AIStatsBarCore.bundle/catalog.json", isDirectory: false),
-            Bundle.main.bundleURL
-                .deletingLastPathComponent()
-                .appendingPathComponent("AIStatsBar_AIStatsBarCore.bundle/catalog.json", isDirectory: false),
+            catalogInModuleBundle(in: Bundle.main.resourceURL),
+            catalogInModuleBundle(in: Bundle.main.bundleURL.deletingLastPathComponent()),
             anchorBundle.url(forResource: "catalog", withExtension: "json"),
-            anchorBundle.resourceURL?.appendingPathComponent("AIStatsBar_AIStatsBarCore.bundle/catalog.json", isDirectory: false),
-            anchorBundle.bundleURL
-                .deletingLastPathComponent()
-                .appendingPathComponent("AIStatsBar_AIStatsBarCore.bundle/catalog.json", isDirectory: false)
+            catalogInModuleBundle(in: anchorBundle.resourceURL),
+            catalogInModuleBundle(in: anchorBundle.bundleURL.deletingLastPathComponent())
         ]
 
         for bundle in Bundle.allBundles where bundle.bundleURL.lastPathComponent == "AIStatsBar_AIStatsBarCore.bundle" {

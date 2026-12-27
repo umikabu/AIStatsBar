@@ -6,7 +6,7 @@
     source: 'git clone https://github.com/umikabu/AIStatsBar.git && cd AIStatsBar && ./Scripts/build-app.sh',
     verify: 'shasum -a 256 -c SHA256SUMS.txt',
     cli: 'swift run aistatsbar-cli',
-    cask: 'brew install --cask aistatsbar'
+    cask: 'brew install --cask umikabu/tap/aistatsbar'
   };
 
   const STAGE_VIEWS = {
@@ -177,7 +177,7 @@
         }
       }
     } catch (_) {
-      // Offline / rate-limited fallback keeps static v1.0.2 badge
+      // Offline / rate-limited fallback keeps static v1.1.0 badge
     }
   }
 

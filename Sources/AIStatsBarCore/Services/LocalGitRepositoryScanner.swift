@@ -625,6 +625,7 @@ public final class LocalGitRepositoryScanner: Sendable {
     private let codexThreadHistoryURL: URL
     private let claudeProjectsDirectory: URL
     private let claudeJSONURL: URL
+    private let folderAccess: FolderAccessStore
     private let maxCandidates = 64
     private let maxTranscriptsPerProvider = 45
     private let lookbackWindowSeconds: TimeInterval = 30 * 24 * 60 * 60
@@ -644,9 +645,11 @@ public final class LocalGitRepositoryScanner: Sendable {
         codexSessionsDirectory: URL? = nil,
         codexThreadHistoryURL: URL? = nil,
         claudeProjectsDirectory: URL? = nil,
-        claudeJSONURL: URL? = nil
+        claudeJSONURL: URL? = nil,
+        folderAccess: FolderAccessStore = .shared
     ) {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        self.folderAccess = folderAccess
 
         self.processRunner = processRunner
         self.gitExecutablePath = gitExecutablePath
@@ -681,6 +684,60 @@ public final class LocalGitRepositoryScanner: Sendable {
         }
     }
 
+    /// Notes in `folderAccess` which guarded folders hold projects, without opening those folders.
+    /// Reads only where each session started, so it takes a moment instead of a full transcript scan;
+    /// `scanRepositories` adds whatever this misses.
+    public func findProtectedProjectFolders(now: Date = Date()) {
+        var paths = Set(readAntigravityWorkspacePaths() + readClaudeProjectPaths())
+        let cutoffDate = now.addingTimeInterval(-lookbackWindowSeconds)
+        for directory in [claudeProjectsDirectory, codexSessionsDirectory] {
+            paths.formUnion(readSessionStartPaths(in: directory, since: cutoffDate))
+        }
+        for path in paths where FileManager.default.fileExists(atPath: path) {
+            _ = canInspect(path)
+        }
+    }
+
+    private func readClaudeProjectPaths() -> [String] {
+        guard let data = try? Data(contentsOf: claudeJSONURL),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let projects = root["projects"] as? [String: Any] else {
+            return []
+        }
+        return projects.keys.filter { !$0.isEmpty }
+    }
+
+    private func readSessionStartPaths(in directory: URL, since cutoffDate: Date) -> Set<String> {
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        var transcripts: [(url: URL, modifiedAt: Date)] = []
+        for case let url as URL in enumerator where url.pathExtension.lowercased() == "jsonl" {
+            if let meta = fileMetadata(of: url), meta.modifiedAt >= cutoffDate {
+                transcripts.append((url, meta.modifiedAt))
+            }
+        }
+
+        var paths: Set<String> = []
+        for transcript in transcripts.sorted(by: { $0.modifiedAt > $1.modifiedAt }).prefix(300) {
+            guard let handle = try? FileHandle(forReadingFrom: transcript.url) else { continue }
+            defer { try? handle.close() }
+            guard let head = try? handle.read(upToCount: 65_536) else { continue }
+            let text = String(decoding: head, as: UTF8.self)
+            guard let match = text.firstMatch(of: /"cwd"\s*:\s*("(?:[^"\\]|\\.)*")/),
+                  let path = try? JSONDecoder().decode(String.self, from: Data(match.1.utf8)),
+                  path.hasPrefix("/") else {
+                continue
+            }
+            paths.insert(path)
+        }
+        return paths
+    }
+
     public func scanRepositories(
         manualPaths: [String] = [],
         hiddenPaths: [String] = [],
@@ -711,7 +768,7 @@ public final class LocalGitRepositoryScanner: Sendable {
                 return false
             }
             var isDir: ObjCBool = false
-            return fileManager.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+            return fileManager.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue && canInspect(path)
         }
         let manualCandidates = existingDirectories.filter { manualRootsNormalized.contains($0) }.sorted()
         let autoCandidates = existingDirectories
@@ -889,6 +946,41 @@ public final class LocalGitRepositoryScanner: Sendable {
         return stats
     }
 
+    // MARK: - Folder Permissions
+
+    /// Whether `git` can run in `directory` without macOS asking for a folder permission.
+    /// A linked worktree also counts the main repository it points to.
+    private func canInspect(_ directory: String) -> Bool {
+        guard folderAccess.allowsReading(directory) else { return false }
+        var current = URL(fileURLWithPath: directory, isDirectory: true)
+        while current.path != "/" {
+            let gitURL = current.appendingPathComponent(".git", isDirectory: false)
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: gitURL.path, isDirectory: &isDirectory) {
+                guard !isDirectory.boolValue,
+                      let link = try? String(contentsOf: gitURL, encoding: .utf8),
+                      link.hasPrefix("gitdir:") else {
+                    return true
+                }
+                let target = link.dropFirst("gitdir:".count).trimmingCharacters(in: .whitespacesAndNewlines)
+                return folderAccess.allowsReading(URL(fileURLWithPath: target, relativeTo: current).path)
+            }
+            current.deleteLastPathComponent()
+        }
+        return true
+    }
+
+    /// `git worktree list` opens every linked worktree, wherever it is.
+    private func canListWorktrees(commonDirectory: String) -> Bool {
+        let linksURL = URL(fileURLWithPath: commonDirectory).appendingPathComponent("worktrees", isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: linksURL.path)) ?? []
+        return names.allSatisfy { name in
+            let linkURL = linksURL.appendingPathComponent(name).appendingPathComponent("gitdir")
+            guard let path = try? String(contentsOf: linkURL, encoding: .utf8) else { return true }
+            return folderAccess.allowsReading(path)
+        }
+    }
+
     // MARK: - Git Inspection
 
     private func resolveCanonicalRepoRoot(
@@ -919,7 +1011,7 @@ public final class LocalGitRepositoryScanner: Sendable {
             return Self.normalizePath(URL(fileURLWithPath: commonDir).deletingLastPathComponent().path)
         }
 
-        if let worktreesOutput = await runGit(
+        if canListWorktrees(commonDirectory: commonDir), let worktreesOutput = await runGit(
             gitPath: gitPath,
             directory: showTopLevel,
             arguments: ["worktree", "list", "--porcelain"],
@@ -960,13 +1052,14 @@ public final class LocalGitRepositoryScanner: Sendable {
             timeout: 4,
             environment: resolvedEnv
         )
-        async let worktreeOut = runGit(
+        let canListWorktrees = canListWorktrees(commonDirectory: rootPath + "/.git")
+        async let worktreeOut = canListWorktrees ? runGit(
             gitPath: gitPath,
             directory: rootPath,
             arguments: ["worktree", "list", "--porcelain"],
             timeout: 4,
             environment: resolvedEnv
-        )
+        ) : nil
         async let branchOut = runGit(
             gitPath: gitPath,
             directory: rootPath,

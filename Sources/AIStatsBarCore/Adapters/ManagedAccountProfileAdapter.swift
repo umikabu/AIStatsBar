@@ -127,18 +127,21 @@ public struct ManagedAccountProfileAdapter: UsageProviderAdapter {
     private let profilesProvider: @Sendable () -> [ManagedAccountProfile]
     private let activeCLIDefaultsProvider: @Sendable () -> [ProviderID: UUID]
     private let secretStore: SecretStoring
-    private let runner: ProcessRunning
+    private let runner: any ProcessRunning & InteractiveProcessRunning
     private let session: URLSession
-    private let codexBarExecutablePathProvider: @Sendable () -> String?
+    private let claudeExecutablePathProvider: @Sendable () -> String?
+    private let codexExecutablePathProvider: @Sendable () -> String?
+    private let usageCache = CLIUsageCache()
     private let switchService: AccountSwitchService
 
     public init(
         profilesProvider: @escaping @Sendable () -> [ManagedAccountProfile],
         activeCLIDefaultsProvider: @escaping @Sendable () -> [ProviderID: UUID] = { [:] },
         secretStore: SecretStoring = KeychainStore(),
-        runner: ProcessRunning = ProcessRunner(),
+        runner: any ProcessRunning & InteractiveProcessRunning = ProcessRunner(),
         session: URLSession = AIStatsBarURLSession.shared,
-        codexBarExecutablePathProvider: @escaping @Sendable () -> String? = { CodexBarCLIAdapter.resolveExecutablePath() },
+        claudeExecutablePathProvider: @escaping @Sendable () -> String? = { ClaudeCLIUsageAdapter.resolveExecutablePath() },
+        codexExecutablePathProvider: @escaping @Sendable () -> String? = { CodexCLIUsageAdapter.resolveExecutablePath() },
         switchService: AccountSwitchService = AccountSwitchService()
     ) {
         self.profilesProvider = profilesProvider
@@ -146,8 +149,14 @@ public struct ManagedAccountProfileAdapter: UsageProviderAdapter {
         self.secretStore = secretStore
         self.runner = runner
         self.session = session
-        self.codexBarExecutablePathProvider = codexBarExecutablePathProvider
+        self.claudeExecutablePathProvider = claudeExecutablePathProvider
+        self.codexExecutablePathProvider = codexExecutablePathProvider
         self.switchService = switchService
+    }
+
+    /// Makes the next fetch query every profile's CLI even if a recent reading is cached.
+    public func invalidateCache() {
+        usageCache.markForRefetch()
     }
 
     public func fetchSnapshots() async throws -> [ProviderQuotaSnapshot] {
@@ -201,41 +210,50 @@ public struct ManagedAccountProfileAdapter: UsageProviderAdapter {
         ]
 
         guard effectiveProfile.hasKeychainCredential else {
-            // Strictly use `--source cli` so isolated CLAUDE_CONFIG_DIR profiles never leak primary web cookies.
-            if (dirStatus.hasConfirmedSignIn || dirStatus.hasAuthArtifacts),
-               let codexBarPath = codexBarExecutablePathProvider() {
-                var env = ProcessRunner.defaultEnvironment()
-                env["CLAUDE_CONFIG_DIR"] = effectiveProfile.normalizedDirectoryPath
-
-                do {
-                    let output = try await runner.run(
-                        executablePath: codexBarPath,
-                        arguments: ["usage", "--provider", "claude", "--source", "cli", "--format", "json"],
-                        environment: env,
-                        timeout: 20
-                    )
-                    if !output.stdout.isEmpty,
-                       let snapshots = try? CodexBarParser.parse(data: output.stdout),
-                       let claudeSnapshot = snapshots.first(where: {
-                           $0.providerID == .claude && !$0.status.isError && !$0.rateWindows.isEmpty
-                       }) {
-                        return tagSnapshot(
-                            claudeSnapshot,
-                            profile: effectiveProfile,
-                            isActiveDefault: isActiveDefault,
-                            extraDetails: profileDetails,
-                            fallbackPlanName: detectedPlanName
+            let isSignedIn = dirStatus.hasConfirmedSignIn || dirStatus.hasAuthArtifacts
+            if isSignedIn, let executablePath = claudeExecutablePathProvider() {
+                let cacheKey = effectiveProfile.id.uuidString
+                let now = Date()
+                var usage = usageCache.freshSnapshot(
+                    forKey: cacheKey,
+                    maxAge: ClaudeCLIUsageAdapter.minimumFetchInterval,
+                    now: now
+                )
+                if usage == nil {
+                    if let windows = try? await ClaudeCLIUsageAdapter.fetchWindows(
+                        executablePath: executablePath,
+                        configDirectory: effectiveProfile.normalizedDirectoryPath,
+                        runner: runner,
+                        timeout: 30
+                    ) {
+                        let fetched = ProviderQuotaSnapshot(
+                            providerID: .claude,
+                            accountEmail: resolvedEmail,
+                            source: "claude-cli",
+                            rateWindows: windows,
+                            updatedAt: now
                         )
+                        usageCache.store(fetched, forKey: cacheKey, at: now)
+                        usage = fetched
+                    } else {
+                        usage = usageCache.snapshot(forKey: cacheKey, maxAge: CLIUsageCache.staleLimit, now: now)
                     }
-                } catch {
-                    // Fall back gracefully to isolated profile readiness below.
+                }
+                if let usage {
+                    return tagSnapshot(
+                        usage,
+                        profile: effectiveProfile,
+                        isActiveDefault: isActiveDefault,
+                        extraDetails: profileDetails,
+                        fallbackPlanName: detectedPlanName
+                    )
                 }
             }
 
-            let signInValue = (dirStatus.hasConfirmedSignIn || dirStatus.hasAuthArtifacts)
+            let signInValue = isSignedIn
                 ? "Signed in"
                 : (dirStatus.exists ? "Empty directory" : "Folder missing")
-            let notice = (dirStatus.hasConfirmedSignIn || dirStatus.hasAuthArtifacts)
+            let notice = isSignedIn
                 ? "Signed in · Ready for Easy Switch"
                 : "Not signed in yet — click Sign In."
 
@@ -373,29 +391,37 @@ public struct ManagedAccountProfileAdapter: UsageProviderAdapter {
             )
         ]
 
-        if hasAuthJSON, let codexBarPath = codexBarExecutablePathProvider() {
-            var env = ProcessRunner.defaultEnvironment()
-            env["CODEX_HOME"] = dirPath
-
-            do {
-                let output = try await runner.run(
-                    executablePath: codexBarPath,
-                    arguments: ["usage", "--provider", "codex", "--source", "oauth", "--format", "json"],
-                    environment: env,
-                    timeout: 20
+        if hasAuthJSON, let executablePath = codexExecutablePathProvider() {
+            let cacheKey = profile.id.uuidString
+            let now = Date()
+            var usage: ProviderQuotaSnapshot?
+            if let reading = try? await CodexCLIUsageAdapter.fetchReading(
+                executablePath: executablePath,
+                codexHome: dirPath,
+                runner: runner,
+                timeout: 20
+            ) {
+                let fetched = ProviderQuotaSnapshot(
+                    providerID: .codex,
+                    accountEmail: reading.email,
+                    planName: reading.planName,
+                    source: "codex-cli",
+                    rateWindows: reading.windows,
+                    resetCreditsCount: reading.resetCreditsCount,
+                    updatedAt: now
                 )
-                if !output.stdout.isEmpty,
-                   let snapshots = try? CodexBarParser.parse(data: output.stdout),
-                   let codexSnapshot = snapshots.first(where: { $0.providerID == .codex && !$0.status.isError }) {
-                    return tagSnapshot(
-                        codexSnapshot,
-                        profile: profile,
-                        isActiveDefault: isActiveDefault,
-                        extraDetails: profileDetails
-                    )
-                }
-            } catch {
-                // Fall back gracefully to isolated profile readiness below.
+                usageCache.store(fetched, forKey: cacheKey, at: now)
+                usage = fetched
+            } else {
+                usage = usageCache.snapshot(forKey: cacheKey, maxAge: CLIUsageCache.staleLimit, now: now)
+            }
+            if let usage {
+                return tagSnapshot(
+                    usage,
+                    profile: profile,
+                    isActiveDefault: isActiveDefault,
+                    extraDetails: profileDetails
+                )
             }
         }
 

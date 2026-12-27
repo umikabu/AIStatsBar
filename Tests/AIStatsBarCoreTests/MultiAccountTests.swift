@@ -2,7 +2,7 @@ import os
 import XCTest
 @testable import AIStatsBarCore
 
-private final class MockManagedProfileProcessRunner: ProcessRunning {
+private final class MockManagedProfileProcessRunner: ProcessRunning, InteractiveProcessRunning {
     struct Call: Sendable {
         let executablePath: String
         let arguments: [String]
@@ -27,6 +27,23 @@ private final class MockManagedProfileProcessRunner: ProcessRunning {
             $0.append(Call(executablePath: executablePath, arguments: arguments, environment: environment))
         }
         return try resultProvider()
+    }
+
+    func runUntilComplete(
+        executablePath: String,
+        arguments: [String],
+        environment: [String: String]?,
+        standardInput: Data,
+        timeout: TimeInterval,
+        isComplete: @escaping @Sendable (Data) -> Bool
+    ) async throws -> ProcessOutput {
+        try await run(
+            executablePath: executablePath,
+            arguments: arguments,
+            environment: environment,
+            standardInput: standardInput,
+            timeout: timeout
+        )
     }
 
     var recordedCalls: [Call] {
@@ -91,7 +108,7 @@ final class MultiAccountTests: XCTestCase {
             status: .ok,
             accountKey: "personal@example.com",
             accountLabel: "Personal",
-            accountSourceKind: .codexBarTokenAccount,
+            accountSourceKind: .primary,
             isActiveAccount: true
         )
         let claudeWork = ProviderQuotaSnapshot(
@@ -132,7 +149,7 @@ final class MultiAccountTests: XCTestCase {
 
         let agyActiveOAuth = ProviderQuotaSnapshot(
             providerID: .antigravity,
-            accountEmail: "primary@gmail.com",
+            accountEmail: "primary@example.com",
             planName: "Google AI Pro",
             source: "oauth",
             rateWindows: [
@@ -140,23 +157,23 @@ final class MultiAccountTests: XCTestCase {
                 RateWindow(id: "3p-w", title: "Claude/GPT weekly", usedPercent: 0, windowMinutes: 10080)
             ],
             status: .partial("Gemini pool unavailable"),
-            accountKey: "primary@gmail.com",
+            accountKey: "primary@example.com",
             accountLabel: "Primary",
-            accountSourceKind: .codexBarTokenAccount,
+            accountSourceKind: .primary,
             isActiveAccount: true
         )
         let agySecondOAuth = ProviderQuotaSnapshot(
             providerID: .antigravity,
-            accountEmail: "secondary@gmail.com",
+            accountEmail: "secondary@example.com",
             planName: "Free",
             source: "oauth",
             rateWindows: [
                 RateWindow(id: "3p-5h-2", title: "Claude/GPT 5-hour", usedPercent: 30, windowMinutes: 300)
             ],
             status: .partial("Gemini pool unavailable"),
-            accountKey: "secondary@gmail.com",
+            accountKey: "secondary@example.com",
             accountLabel: "Secondary",
-            accountSourceKind: .codexBarTokenAccount,
+            accountSourceKind: .primary,
             isActiveAccount: false
         )
         let agyCLIUnidentified = ProviderQuotaSnapshot(
@@ -181,13 +198,13 @@ final class MultiAccountTests: XCTestCase {
         let agyMerged = merged.filter { $0.providerID == .antigravity }
         XCTAssertEqual(agyMerged.count, 2)
 
-        let agyActiveResult = try XCTUnwrap(agyMerged.first { $0.accountEmail == "primary@gmail.com" })
+        let agyActiveResult = try XCTUnwrap(agyMerged.first { $0.accountEmail == "primary@example.com" })
         XCTAssertEqual(agyActiveResult.source, "agy-cli")
         XCTAssertEqual(agyActiveResult.rateWindows.count, 4)
         XCTAssertEqual(agyActiveResult.status, .ok)
         XCTAssertEqual(agyActiveResult.accountLabel, "Primary")
 
-        let agySecondaryResult = try XCTUnwrap(agyMerged.first { $0.accountEmail == "secondary@gmail.com" })
+        let agySecondaryResult = try XCTUnwrap(agyMerged.first { $0.accountEmail == "secondary@example.com" })
         XCTAssertEqual(agySecondaryResult.source, "oauth")
         XCTAssertEqual(agySecondaryResult.rateWindows.count, 1)
 
@@ -201,111 +218,6 @@ final class MultiAccountTests: XCTestCase {
             claudeGroup.selectedSnapshot(preferredAccountKey: claudeWork.snapshotKey).accountLabel,
             "Work"
         )
-    }
-
-    func testCodexBarConfigDumpParserReadsRedactedTokenAccounts() throws {
-        let json = """
-        {
-          "version": 1,
-          "providers": [
-            {
-              "id": "antigravity",
-              "enabled": true,
-              "tokenAccounts": {
-                "version": 1,
-                "activeIndex": 1,
-                "accounts": [
-                  {
-                    "id": "UUID-1",
-                    "label": "Personal",
-                    "externalIdentifier": "personal@gmail.com",
-                    "token": "[REDACTED]"
-                  },
-                  {
-                    "id": "UUID-2",
-                    "label": "Work",
-                    "externalIdentifier": "work@company.com",
-                    "token": "[REDACTED]"
-                  }
-                ]
-              }
-            },
-            {
-              "id": "codex",
-              "enabled": true,
-              "tokenAccounts": null
-            },
-            {
-              "id": "cursor",
-              "enabled": false
-            }
-          ]
-        }
-        """
-
-        let result = try CodexBarConfigDumpParser.parse(data: Data(json.utf8))
-        XCTAssertEqual(result.enabledProviders, Set([.antigravity, .codex]))
-
-        let agyAccounts = try XCTUnwrap(result.tokenAccountsByProvider[.antigravity])
-        XCTAssertEqual(agyAccounts.count, 2)
-        XCTAssertEqual(agyAccounts[0].label, "Personal")
-        XCTAssertFalse(agyAccounts[0].isActive)
-        XCTAssertEqual(agyAccounts[1].label, "Work")
-        XCTAssertTrue(agyAccounts[1].isActive)
-        XCTAssertEqual(agyAccounts[1].normalizedAccountKey, "work@company.com")
-    }
-
-    func testCodexBarParserParsesAllAccountsAndDetectsMissingTokenAccountsError() throws {
-        let multiPayload = """
-        [
-          {
-            "provider": "codex",
-            "account": "personal@example.com",
-            "source": "oauth",
-            "usage": {
-              "accountEmail": "personal@example.com",
-              "loginMethod": "plus",
-              "primary": { "usedPercent": 15, "windowMinutes": 300 },
-              "secondary": { "usedPercent": 25, "windowMinutes": 10080 }
-            }
-          },
-          {
-            "provider": "codex",
-            "account": "team@company.com",
-            "source": "oauth",
-            "usage": {
-              "accountEmail": "team@company.com",
-              "loginMethod": "pro",
-              "primary": { "usedPercent": 65, "windowMinutes": 300 },
-              "secondary": { "usedPercent": 40, "windowMinutes": 10080 }
-            }
-          }
-        ]
-        """
-
-        let parsed = try CodexBarParser.parse(
-            data: Data(multiPayload.utf8),
-            defaultSourceKind: .codexBarTokenAccount
-        )
-        XCTAssertEqual(parsed.count, 2)
-        XCTAssertEqual(parsed[0].accountEmail, "personal@example.com")
-        XCTAssertEqual(parsed[0].accountSourceKind, .codexBarTokenAccount)
-        XCTAssertTrue(parsed[0].isActiveAccount)
-        XCTAssertEqual(parsed[1].accountEmail, "team@company.com")
-        XCTAssertFalse(parsed[1].isActiveAccount)
-        XCTAssertNotEqual(parsed[0].snapshotKey, parsed[1].snapshotKey)
-
-        let errorPayload = """
-        [
-          {
-            "provider": "claude",
-            "error": { "code": 1, "message": "No token accounts configured for claude." }
-          }
-        ]
-        """
-        let errorParsed = try CodexBarParser.parse(data: Data(errorPayload.utf8))
-        XCTAssertEqual(errorParsed.count, 1)
-        XCTAssertTrue(CodexBarParser.isMissingTokenAccountsError(errorParsed[0]))
     }
 
     func testClaudeOAuthUsageParserBuildsRateWindows() throws {
@@ -566,7 +478,7 @@ final class MultiAccountTests: XCTestCase {
         XCTAssertNil(AccountSignInService.extractFirstHTTPSURL(from: "Open http://localhost:8080/login"))
     }
 
-    func testManagedAccountProfileAdapterQueriesClaudeCLIViaCodexBarAndFallsBack() async throws {
+    func testManagedAccountProfileAdapterQueriesClaudeCLIAndFallsBack() async throws {
         let tempBase = FileManager.default.temporaryDirectory
             .appendingPathComponent("aistatsbar-claude-cli-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempBase) }
@@ -574,6 +486,11 @@ final class MultiAccountTests: XCTestCase {
         let switchService = AccountSwitchService(baseDirectoryURL: tempBase)
         let profileID = UUID()
         let dirPath = try switchService.createProfileDirectory(for: .claudeConfigDir, label: "Work", id: profileID)
+        try #"{"oauthAccount":{"emailAddress":"claude.work@company.com"}}"#.write(
+            to: URL(fileURLWithPath: dirPath).appendingPathComponent(".claude.json"),
+            atomically: true,
+            encoding: .utf8
+        )
         try "{}".write(
             to: URL(fileURLWithPath: dirPath).appendingPathComponent(".credentials.json"),
             atomically: true,
@@ -588,24 +505,7 @@ final class MultiAccountTests: XCTestCase {
             hasKeychainCredential: false
         )
 
-        let cliPayload = """
-        [
-          {
-            "provider": "claude",
-            "source": "cli",
-            "rateWindowLabels": {
-              "primary": "5-hour",
-              "secondary": "Weekly"
-            },
-            "usage": {
-              "accountEmail": "claude.work@company.com",
-              "loginMethod": "pro",
-              "primary": { "usedPercent": 22, "windowMinutes": 300 },
-              "secondary": { "usedPercent": 45, "windowMinutes": 10080 }
-            }
-          }
-        ]
-        """
+        let cliPayload = #"{"result":"Current session: 22% used · resets 8:40pm\nCurrent week (all models): 45% used"}"#
 
         let successRunner = MockManagedProfileProcessRunner {
             ProcessOutput(stdout: Data(cliPayload.utf8), stderr: Data(), exitCode: 0)
@@ -615,7 +515,7 @@ final class MultiAccountTests: XCTestCase {
             activeCLIDefaultsProvider: { [.claude: profileID] },
             secretStore: InMemorySecretStore(),
             runner: successRunner,
-            codexBarExecutablePathProvider: { "/opt/homebrew/bin/codexbar" },
+            claudeExecutablePathProvider: { "/opt/homebrew/bin/claude" },
             switchService: switchService
         )
 
@@ -631,19 +531,20 @@ final class MultiAccountTests: XCTestCase {
 
         let calls = successRunner.recordedCalls
         XCTAssertEqual(calls.count, 1)
-        XCTAssertEqual(calls[0].executablePath, "/opt/homebrew/bin/codexbar")
-        XCTAssertEqual(calls[0].arguments, ["usage", "--provider", "claude", "--source", "cli", "--format", "json"])
+        XCTAssertEqual(calls[0].executablePath, "/opt/homebrew/bin/claude")
+        XCTAssertEqual(calls[0].arguments.prefix(2), ["-p", "/usage"])
+        XCTAssertTrue(calls[0].arguments.contains("--no-session-persistence"))
         XCTAssertEqual(calls[0].environment?["CLAUDE_CONFIG_DIR"], profile.normalizedDirectoryPath)
 
         let failingRunner = MockManagedProfileProcessRunner {
-            throw ProcessRunnerError.nonZeroExit(command: "codexbar", exitCode: 1, stderr: "CLI error")
+            throw ProcessRunnerError.nonZeroExit(command: "claude", exitCode: 1, stderr: "CLI error")
         }
         let fallbackAdapter = ManagedAccountProfileAdapter(
             profilesProvider: { [profile] },
             activeCLIDefaultsProvider: { [.claude: profileID] },
             secretStore: InMemorySecretStore(),
             runner: failingRunner,
-            codexBarExecutablePathProvider: { "/opt/homebrew/bin/codexbar" },
+            claudeExecutablePathProvider: { "/opt/homebrew/bin/claude" },
             switchService: switchService
         )
 
@@ -667,12 +568,12 @@ final class MultiAccountTests: XCTestCase {
     func testSnapshotApplyingAccountTagsExactEmailAndSinglePrimaryFallback() {
         let agySingle = ProviderQuotaSnapshot(
             providerID: .antigravity,
-            accountEmail: "deniz@gmail.com",
+            accountEmail: "personal@example.com",
             planName: "Pro",
             source: "agy-cli",
             rateWindows: [RateWindow(id: "g-5h", title: "5-hour", usedPercent: 10, windowMinutes: 300)],
             status: .ok,
-            accountKey: "deniz@gmail.com",
+            accountKey: "personal@example.com",
             accountSourceKind: .primary,
             isActiveAccount: true
         )
@@ -714,7 +615,7 @@ final class MultiAccountTests: XCTestCase {
 
         XCTAssertEqual(tagged[0].accountLabel, "Main Google")
         XCTAssertEqual(tagged[0].compactAccountLabel, "Main Google")
-        XCTAssertEqual(tagged[0].accountEmail, "deniz@gmail.com")
+        XCTAssertEqual(tagged[0].accountEmail, "personal@example.com")
         XCTAssertEqual(tagged[0].planName, "Pro")
 
         XCTAssertEqual(tagged[1].accountLabel, "Personal")
@@ -745,7 +646,7 @@ final class MultiAccountTests: XCTestCase {
         // Direct withAccountLabel preservation
         let cleared = tagged[0].withAccountLabel(nil)
         XCTAssertNil(cleared.accountLabel)
-        XCTAssertEqual(cleared.accountEmail, "deniz@gmail.com")
+        XCTAssertEqual(cleared.accountEmail, "personal@example.com")
         XCTAssertEqual(cleared.rateWindows.count, 1)
     }
 
@@ -855,6 +756,11 @@ final class MultiAccountTests: XCTestCase {
         let switchService = AccountSwitchService(baseDirectoryURL: tempBase)
         let profileID = UUID()
         let dirPath = try switchService.createProfileDirectory(for: .claudeConfigDir, label: "Account 2", id: profileID)
+        try #"{"oauthAccount":{"emailAddress":"second@company.com"}}"#.write(
+            to: URL(fileURLWithPath: dirPath).appendingPathComponent(".claude.json"),
+            atomically: true,
+            encoding: .utf8
+        )
         try "{}".write(
             to: URL(fileURLWithPath: dirPath).appendingPathComponent(".credentials.json"),
             atomically: true,
@@ -870,23 +776,7 @@ final class MultiAccountTests: XCTestCase {
             hasKeychainCredential: false
         )
 
-        let cliPayload = """
-        [
-          {
-            "provider": "claude",
-            "source": "cli",
-            "rateWindowLabels": {
-              "primary": "5-hour",
-              "secondary": "Weekly"
-            },
-            "usage": {
-              "accountEmail": "second@company.com",
-              "primary": { "usedPercent": 15, "windowMinutes": 300 },
-              "secondary": { "usedPercent": 25, "windowMinutes": 10080 }
-            }
-          }
-        ]
-        """
+        let cliPayload = #"{"result":"Current session: 15% used"}"#
 
         let runner = MockManagedProfileProcessRunner {
             ProcessOutput(stdout: Data(cliPayload.utf8), stderr: Data(), exitCode: 0)
@@ -896,7 +786,7 @@ final class MultiAccountTests: XCTestCase {
             activeCLIDefaultsProvider: { [:] },
             secretStore: InMemorySecretStore(),
             runner: runner,
-            codexBarExecutablePathProvider: { "/mock/codexbar" },
+            claudeExecutablePathProvider: { "/mock/claude" },
             switchService: switchService
         )
 

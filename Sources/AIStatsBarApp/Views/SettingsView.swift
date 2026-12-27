@@ -24,6 +24,16 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     launchAtLoginRow
 
+                    HStack {
+                        Text("Permissions")
+                            .font(DS.Typography.body)
+                        Spacer()
+                        Button("Review…") {
+                            OnboardingWindow.show(store: store, steps: [.permissions])
+                        }
+                        .appleGlassButtonStyle(prominent: false)
+                    }
+
                     AppleDivider()
 
                     HStack {
@@ -389,9 +399,11 @@ struct SettingsView: View {
 
             sectionCard(title: "Sources & Imports") {
                 VStack(alignment: .leading, spacing: 10) {
-                    codexBarImportSourceRow
+                    if store.hasCodexBarConfig {
+                        codexBarImportSourceRow
 
-                    AppleDivider()
+                        AppleDivider()
+                    }
 
                     cliStatusRow(
                         name: "Antigravity CLI (agy)",
@@ -739,65 +751,22 @@ struct SettingsView: View {
     }
 
     private var codexBarImportSourceRow: some View {
-        let isInstalled = store.codexBarExecutablePath != nil
-        let statusText: String = {
-            if !isInstalled { return "Not Installed" }
-            return store.importFromCodexBarEnabled ? "Detected" : "Off (Standalone)"
-        }()
-        let statusColor: Color? = {
-            if !isInstalled { return DS.Colors.severityText(.warning, for: colorScheme) }
-            return store.importFromCodexBarEnabled ? DS.Colors.severityText(.healthy, for: colorScheme) : nil
-        }()
-
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Import from CodexBar")
-                        .font(DS.Typography.bodyMedium)
-                    statusIndicator(text: statusText, dotColor: statusColor)
-                }
-
-                Spacer()
-
-                if isInstalled && store.importFromCodexBarEnabled {
-                    Button("Import Catalog") {
-                        store.openProviderManager(tab: .codexBarImport)
-                    }
-                    .appleGlassButtonStyle(prominent: false)
-                }
-
-                Toggle("Import from CodexBar", isOn: $store.importFromCodexBarEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .disabled(!isInstalled)
-            }
-
-            if store.importFromCodexBarEnabled {
-                if let path = store.codexBarExecutablePath {
-                    Text(path)
-                        .font(DS.Typography.mono(10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-
-                if let runtimeStatus = store.adapterStatuses["CodexBar CLI"], !runtimeStatus.isEmpty {
-                    Text(runtimeStatus)
-                        .font(DS.Typography.micro)
-                        .foregroundStyle(
-                            runtimeStatus.hasPrefix("Error")
-                                ? DS.Colors.severityText(.critical, for: colorScheme)
-                                : Color.secondary
-                        )
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } else {
-                Text("Optional: enable to import quotas, 30d cost history, and 115+ providers from CodexBar CLI.")
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Import from CodexBar")
+                    .font(DS.Typography.bodyMedium)
+                Text("Copies saved API keys once. CodexBar isn't needed afterwards.")
                     .font(DS.Typography.micro)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            Spacer()
+
+            Button("Import…") {
+                store.openProviderManager(tab: .codexBarImport)
+            }
+            .appleGlassButtonStyle(prominent: false)
         }
     }
 

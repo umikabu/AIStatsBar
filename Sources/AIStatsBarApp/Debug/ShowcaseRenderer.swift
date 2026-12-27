@@ -121,7 +121,31 @@ enum ShowcaseRenderer {
         )
         try writeRetinaPNG(from: lightStrip, scale: 3, to: outputDirectory.appendingPathComponent("menubar-strip-light.png"))
 
+        try renderOnboarding(store: store, to: outputDirectory)
+
         defaults.removePersistentDomain(forName: "com.umikabu.aistatsbar.showcase.boot")
+    }
+
+    private static func renderOnboarding(store: UsageStore, to outputDirectory: URL) throws {
+        let documents = ProtectedFolder(id: "documents", title: "Documents", path: "/Users/developer/Documents")
+        let desktop = ProtectedFolder(id: "desktop", title: "Desktop", path: "/Users/developer/Desktop")
+        store.permissions.setDemoState(
+            folders: [.init(folder: documents, state: .granted), .init(folder: desktop, state: .notAsked)],
+            keychain: .needed
+        )
+        for (index, name) in ["welcome", "permissions", "done"].enumerated() {
+            for scheme in [ColorScheme.dark, .light] {
+                try renderWindowView(
+                    OnboardingView(store: store, steps: OnboardingStep.allCases, index: index, close: {}),
+                    width: OnboardingWindow.size.width,
+                    minHeight: OnboardingWindow.size.height,
+                    maxHeight: OnboardingWindow.size.height,
+                    colorScheme: scheme,
+                    outputURL: outputDirectory
+                        .appendingPathComponent("onboarding-\(name)-\(scheme == .dark ? "dark" : "light").png")
+                )
+            }
+        }
     }
 
     private static func renderWindowView<Content: View>(

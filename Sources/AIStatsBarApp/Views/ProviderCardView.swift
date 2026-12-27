@@ -8,7 +8,6 @@ struct ProviderCardView: View {
     var activeManagedProfile: ManagedAccountProfile? = nil
     var isActiveCLIDefault: Bool = false
     var activeAccountCustomTag: String? = nil
-    var hasCodexBarApp: Bool = false
     var sessionContexts: [SessionContextSnapshot] = []
     var collapseAdditionalSessions: Bool = false
     var costSnapshot: ProviderCostSnapshot? = nil
@@ -27,7 +26,6 @@ struct ProviderCardView: View {
     var onSignInProfile: (ManagedAccountProfile) -> Void = { _ in }
     var onSetCLIDefault: (ManagedAccountProfile?) -> Void = { _ in }
     var onCopyExport: (ManagedAccountProfile?) -> Void = { _ in }
-    var onOpenCodexBar: () -> Void = {}
     var onAddAccount: () -> Void = {}
     var onSetAccountTag: (ProviderQuotaSnapshot, String?) -> Void = { _, _ in }
     var onRemoveAccount: (ProviderQuotaSnapshot) -> Void = { _ in }
@@ -672,11 +670,6 @@ struct ProviderCardView: View {
             }
             Button("Copy Shell Reset") {
                 onCopyExport(nil)
-            }
-            Divider()
-        } else if includeSignInAction && snapshot.accountSourceKind == .codexBarTokenAccount && hasCodexBarApp {
-            Button("Manage Accounts in CodexBar") {
-                onOpenCodexBar()
             }
             Divider()
         }

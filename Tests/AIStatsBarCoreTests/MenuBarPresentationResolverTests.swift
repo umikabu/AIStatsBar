@@ -607,7 +607,7 @@ final class MenuBarPresentationResolverTests: XCTestCase {
     func testMultipleProvidersRespectsPerProviderSelectedAccount() {
         let personal = ProviderQuotaSnapshot(
             providerID: .codex,
-            source: "codexbar",
+            source: "claude-cli",
             rateWindows: [
                 RateWindow(id: "5h", title: "5-hour", usedPercent: 10, windowMinutes: 300),
                 RateWindow(id: "weekly", title: "Weekly", usedPercent: 50, windowMinutes: 10080)
@@ -619,7 +619,7 @@ final class MenuBarPresentationResolverTests: XCTestCase {
         )
         let work = ProviderQuotaSnapshot(
             providerID: .codex,
-            source: "codexbar",
+            source: "claude-cli",
             rateWindows: [
                 RateWindow(id: "5h", title: "5-hour", usedPercent: 78, windowMinutes: 300),
                 RateWindow(id: "weekly", title: "Weekly", usedPercent: 20, windowMinutes: 10080)

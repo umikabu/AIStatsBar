@@ -8,9 +8,9 @@ final class SourceControlScannerTests: XCTestCase {
         // Layer 1: Trailers
         let claudeOrigin = GitCommitOriginResolver.resolve(
             hash: "1111111abcdef",
-            authorName: "Murat Deniz",
+            authorName: "Sample Developer",
             authorEmail: "user@example.com",
-            committerName: "Murat Deniz",
+            committerName: "Sample Developer",
             committerEmail: "user@example.com",
             trailers: ["Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"],
             isSigned: false,
@@ -51,7 +51,7 @@ final class SourceControlScannerTests: XCTestCase {
 
         let githubWeb = GitCommitOriginResolver.resolve(
             hash: "4444444abcdef",
-            authorName: "Murat Deniz",
+            authorName: "Sample Developer",
             authorEmail: "user@example.com",
             committerName: "GitHub",
             committerEmail: "noreply@github.com",
@@ -94,9 +94,9 @@ final class SourceControlScannerTests: XCTestCase {
         // Layer 3: Local AI transcript hash match
         let agyOrigin = GitCommitOriginResolver.resolve(
             hash: "831edfb1234567890",
-            authorName: "Murat Deniz",
+            authorName: "Sample Developer",
             authorEmail: "user@example.com",
-            committerName: "Murat Deniz",
+            committerName: "Sample Developer",
             committerEmail: "user@example.com",
             trailers: [],
             isSigned: false,
@@ -109,9 +109,9 @@ final class SourceControlScannerTests: XCTestCase {
         // Layer 4: Local CLI signed & unsigned
         let signedCLI = GitCommitOriginResolver.resolve(
             hash: "6666666abcdef",
-            authorName: "Murat Deniz",
+            authorName: "Sample Developer",
             authorEmail: "user@example.com",
-            committerName: "Murat Deniz",
+            committerName: "Sample Developer",
             committerEmail: "user@example.com",
             trailers: [],
             isSigned: true,
@@ -123,9 +123,9 @@ final class SourceControlScannerTests: XCTestCase {
 
         let unsignedCLI = GitCommitOriginResolver.resolve(
             hash: "7777777abcdef",
-            authorName: "Murat Deniz",
+            authorName: "Sample Developer",
             authorEmail: "user@example.com",
-            committerName: "Murat Deniz",
+            committerName: "Sample Developer",
             committerEmail: "user@example.com",
             trailers: [],
             isSigned: false,
@@ -282,7 +282,7 @@ final class SourceControlScannerTests: XCTestCase {
         }
 
         try await runGit(["init", "-b", "main"])
-        try await runGit(["config", "user.name", "Murat Deniz"])
+        try await runGit(["config", "user.name", "Sample Developer"])
         try await runGit(["config", "user.email", "murat@example.com"])
         try await runGit(["config", "commit.gpgsign", "false"])
 
@@ -428,7 +428,7 @@ final class SourceControlScannerTests: XCTestCase {
         }
 
         try await runGit(["init", "-b", "main"])
-        try await runGit(["config", "user.name", "Murat Deniz"])
+        try await runGit(["config", "user.name", "Sample Developer"])
         try await runGit(["config", "user.email", "murat@example.com"])
         try await runGit(["config", "commit.gpgsign", "false"])
 

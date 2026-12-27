@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.20.1",
+  "catalogVersion": "2026.12.27.1",
   "updatedAt": "2026-12-20T20:40:00Z",
   "refreshIntervalDays": 15,
   "notes": "AIStatsBar v1.0.0 baseline catalog: models, context limits, Dec 2026 API pricing, provider presets, and service status feeds.",
@@ -127,7 +127,7 @@
       ],
       "inputPerMillionUSD": 8.0,
       "outputPerMillionUSD": 40.0,
-      "cacheReadPerMillionUSD": 0.4,
+      "cacheReadPerMillionUSD": 0.2,
       "cacheWritePerMillionUSD": 10.0
     },
     {
@@ -170,6 +170,8 @@
       "id": "claude-opus-4-6",
       "providerID": "claude",
       "matchPatterns": [
+        "claude-opus-4-8",
+        "claude-opus-4-7",
         "claude-opus-4-6",
         "claude-opus-4-5"
       ],
@@ -241,24 +243,43 @@
       "id": "gpt-6-2-astra",
       "providerID": "codex",
       "matchPatterns": [
-        "gpt-6-2-astra",
-        "gpt-6-astra"
+        "gpt-6-3-astra",
+        "gpt-6-2-astra"
       ],
       "inputPerMillionUSD": 8.0,
       "outputPerMillionUSD": 40.0,
       "cacheReadPerMillionUSD": 0.4
     },
     {
+      "id": "gpt-6-astra",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-6-astra"
+      ],
+      "inputPerMillionUSD": 10.0,
+      "outputPerMillionUSD": 50.0,
+      "cacheReadPerMillionUSD": 1.0
+    },
+    {
       "id": "gpt-6-2-sol",
       "providerID": "codex",
       "matchPatterns": [
         "gpt-6-2-sol",
-        "gpt-6-1-sol",
-        "gpt-6-sol"
+        "gpt-6-1-sol"
       ],
       "inputPerMillionUSD": 2.0,
       "outputPerMillionUSD": 10.0,
       "cacheReadPerMillionUSD": 0.1
+    },
+    {
+      "id": "gpt-6-sol",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-6-sol"
+      ],
+      "inputPerMillionUSD": 2.0,
+      "outputPerMillionUSD": 10.0,
+      "cacheReadPerMillionUSD": 0.2
     },
     {
       "id": "gpt-6-1-terra",
@@ -282,6 +303,36 @@
       "cacheReadPerMillionUSD": 0.01
     },
     {
+      "id": "gpt-5-6-luna",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-6-luna"
+      ],
+      "inputPerMillionUSD": 0.2,
+      "outputPerMillionUSD": 1.2,
+      "cacheReadPerMillionUSD": 0.02
+    },
+    {
+      "id": "gpt-5-5",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-5"
+      ],
+      "inputPerMillionUSD": 5.0,
+      "outputPerMillionUSD": 30.0,
+      "cacheReadPerMillionUSD": 0.5
+    },
+    {
+      "id": "gpt-5-4-mini",
+      "providerID": "codex",
+      "matchPatterns": [
+        "gpt-5-4-mini"
+      ],
+      "inputPerMillionUSD": 0.75,
+      "outputPerMillionUSD": 4.5,
+      "cacheReadPerMillionUSD": 0.075
+    },
+    {
       "id": "gpt-5-4",
       "providerID": "codex",
       "matchPatterns": [
@@ -300,7 +351,7 @@
       ],
       "inputPerMillionUSD": 1.75,
       "outputPerMillionUSD": 14.0,
-      "cacheReadPerMillionUSD": 0.18
+      "cacheReadPerMillionUSD": 0.175
     },
     {
       "id": "gpt-5-2-codex",
@@ -317,6 +368,7 @@
       "id": "gpt-5-mini",
       "providerID": "codex",
       "matchPatterns": [
+        "gpt-5-1-codex-mini",
         "gpt-5-mini"
       ],
       "inputPerMillionUSD": 0.25,

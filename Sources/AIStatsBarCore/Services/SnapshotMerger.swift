@@ -98,8 +98,7 @@ public enum SnapshotMerger {
         let sortedKeys = identified.keys.sorted()
         let targetKey = sortedKeys.first(where: { identified[$0]?.isActiveAccount == true })
             ?? sortedKeys.first(where: {
-                guard let kind = identified[$0]?.accountSourceKind else { return false }
-                return kind == .primary || kind == .codexBarTokenAccount
+                identified[$0]?.accountSourceKind == .primary
             })
 
         if let targetKey, let target = identified[targetKey] {
