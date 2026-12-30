@@ -170,6 +170,7 @@ struct AddProviderView: View {
                             }
                         }
                         .scrollTargetLayout()
+                        .appleOverlayScrollIndicators()
                     }
                     .contentMargins(.vertical, ProviderListMetrics.edgeInset, for: .scrollContent)
                     .scrollTargetBehavior(.viewAligned)

@@ -458,6 +458,23 @@ public enum CustomProviderResponseParser {
             details.append(QuotaDetailRow(id: "or-key", label: "API Key", value: label))
         }
 
+        let now = Date()
+        let reportedCost: ProviderCostSnapshot? = {
+            guard dto.usageDaily != nil || dto.usageMonthly != nil || dto.usage != nil else {
+                return nil
+            }
+            return ProviderCostSnapshot(
+                providerID: config.providerID,
+                source: "api",
+                currencyCode: "USD",
+                provenance: "providerReported",
+                todayCostUSD: dto.usageDaily,
+                last30DaysCostUSD: dto.usageMonthly ?? dto.usage,
+                allTimeCostUSD: dto.usage,
+                updatedAt: now
+            )
+        }()
+
         let planName = dto.isFreeTier == true ? "Free Tier" : (dto.limit != nil ? "Capped Key" : "Pay-as-you-go")
         let status: SnapshotStatus = windows.isEmpty
             ? .partial("No per-key credit cap set (unlimited account balance).")
@@ -470,11 +487,12 @@ public enum CustomProviderResponseParser {
             source: config.authMethod.badgeTitle.lowercased(),
             rateWindows: windows,
             details: details,
-            updatedAt: Date(),
+            updatedAt: now,
             status: status,
             accountKey: "custom:\(config.id.uuidString)",
             accountLabel: config.displayName,
-            accountSourceKind: .customKeychain
+            accountSourceKind: .customKeychain,
+            reportedCostSnapshot: reportedCost
         )
     }
 

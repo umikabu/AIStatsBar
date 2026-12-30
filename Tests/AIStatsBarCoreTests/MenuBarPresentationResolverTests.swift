@@ -646,6 +646,81 @@ final class MenuBarPresentationResolverTests: XCTestCase {
         XCTAssertEqual(result.multiProviderItems[0].percentText, "22%")
     }
 
+    func testMultipleProvidersZaiPairFollowsSelectedAccountEvenWhenItsFetchFails() {
+        // The user's Z.AI setup: two tagged API-key accounts, Pro selected.
+        func zaiSnapshot(
+            accountKey: String,
+            label: String,
+            usedPercent: Double?,
+            status: SnapshotStatus
+        ) -> ProviderQuotaSnapshot {
+            ProviderQuotaSnapshot(
+                providerID: .zai,
+                displayName: label,
+                planName: label == "Z.AI Pro" ? "Pro" : "Lite",
+                source: "api key",
+                rateWindows: usedPercent.map {
+                    [RateWindow(id: "z-5h", title: "5-hour Tokens", usedPercent: $0, windowMinutes: 300)]
+                } ?? [],
+                status: status,
+                accountKey: accountKey,
+                accountLabel: label,
+                accountSourceKind: .customKeychain
+            )
+        }
+
+        let lite = zaiSnapshot(
+            accountKey: "custom:11111111-1111-4111-8111-111111111111",
+            label: "Z.AI Lite",
+            usedPercent: 0,
+            status: .ok
+        )
+        let proKey = "zai#custom:22222222-2222-4222-8222-222222222222"
+
+        // Both healthy: the strip slot shows the selected Pro account.
+        let pro = zaiSnapshot(
+            accountKey: "custom:22222222-2222-4222-8222-222222222222",
+            label: "Z.AI Pro",
+            usedPercent: 4,
+            status: .ok
+        )
+        let healthyResult = MenuBarPresentationResolver.resolve(
+            snapshots: [lite, pro],
+            sourceMode: .multipleProviders,
+            lastSelectedProviderID: .zai,
+            pinnedProviderID: .zai,
+            percentStyle: .dual5hWeekly,
+            selectedAccountKeysByProvider: [.zai: proKey],
+            multiProviderIDs: [.zai]
+        )
+        XCTAssertEqual(healthyResult.multiProviderItems.count, 1)
+        XCTAssertEqual(healthyResult.multiProviderItems[0].accountLabel, "Z.AI Pro")
+        XCTAssertEqual(healthyResult.multiProviderItems[0].shortTermRemainingPercent ?? -1, 96, accuracy: 0.01)
+        XCTAssertEqual(healthyResult.multiProviderItems[0].percentText, "96%")
+
+        // Pro fetch failing: the slot turns unavailable, it never silently swaps
+        // to Lite's percentage.
+        let proErrored = zaiSnapshot(
+            accountKey: "custom:22222222-2222-4222-8222-222222222222",
+            label: "Z.AI Pro",
+            usedPercent: nil,
+            status: .error("HTTP 429")
+        )
+        let erroredResult = MenuBarPresentationResolver.resolve(
+            snapshots: [lite, proErrored],
+            sourceMode: .multipleProviders,
+            lastSelectedProviderID: .zai,
+            pinnedProviderID: .zai,
+            percentStyle: .dual5hWeekly,
+            selectedAccountKeysByProvider: [.zai: proKey],
+            multiProviderIDs: [.zai]
+        )
+        XCTAssertEqual(erroredResult.multiProviderItems.count, 1)
+        XCTAssertFalse(erroredResult.multiProviderItems[0].isAvailable)
+        XCTAssertNil(erroredResult.multiProviderItems[0].shortTermRemainingPercent)
+        XCTAssertEqual(erroredResult.multiProviderItems[0].percentText, "—")
+    }
+
     private func makeDualWindowSnapshot(
         providerID: ProviderID,
         shortTermRemaining: Double,

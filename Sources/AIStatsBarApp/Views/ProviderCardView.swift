@@ -490,9 +490,11 @@ struct ProviderCardView: View {
                         .help("Active CLI default account")
                     }
 
+                    // A tagged custom account is already titled by its tag; don't show it twice.
                     if accounts.count <= 1,
                        let tag = activeAccountCustomTag,
-                       !tag.isEmpty {
+                       !tag.isEmpty,
+                       tag != headerTitle {
                         tagBadge(tag)
                     }
                 }
@@ -919,7 +921,8 @@ struct ProviderCardView: View {
         let todayKey = QuotaFormatter.isoDateString(from: now)
 
         guard let summary = costSnapshot?.poolCostSummary(for: group.id, todayDateString: todayKey) else {
-            return nil
+            guard !snapshot.status.isError else { return nil }
+            return "\(QuotaFormatter.currencyText(0)) (30d)"
         }
 
         if summary.totalTokens == 0 && (summary.totalCostUSD ?? 0) == 0 {

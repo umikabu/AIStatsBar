@@ -11,8 +11,8 @@ body:
     id: version
     attributes:
       label: AIStatsBar Version
-      description: Found in Settings → About (e.g. 1.1.0)
-      placeholder: "1.1.0"
+      description: Found in Settings → About (e.g. 1.1.1)
+      placeholder: "1.1.1"
     validations:
       required: true
   - type: input

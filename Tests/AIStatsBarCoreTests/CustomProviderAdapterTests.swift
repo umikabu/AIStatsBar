@@ -36,6 +36,13 @@ final class CustomProviderAdapterTests: XCTestCase {
         XCTAssertEqual(snapshot.rateWindows[0].remainingPercent, 64.2, accuracy: 0.01)
         XCTAssertEqual(snapshot.rateWindows[0].windowMinutes, 43200)
         XCTAssertTrue(snapshot.details.contains { $0.label == "Daily Usage" && $0.value == "$0.50" })
+
+        let reportedCost = try XCTUnwrap(snapshot.reportedCostSnapshot)
+        XCTAssertEqual(reportedCost.providerID, ProviderID("openrouter"))
+        XCTAssertEqual(reportedCost.provenance, "providerReported")
+        XCTAssertEqual(reportedCost.todayCostUSD ?? -1, 0.50, accuracy: 0.001)
+        XCTAssertEqual(reportedCost.last30DaysCostUSD ?? -1, 3.58, accuracy: 0.001)
+        XCTAssertEqual(reportedCost.allTimeCostUSD ?? -1, 3.58, accuracy: 0.001)
     }
 
     func testParsesDeepSeekBalance() throws {

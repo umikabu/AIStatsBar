@@ -136,6 +136,7 @@ struct ProviderDetailPanelView: View {
                         )
                     }
                 )
+                .appleOverlayScrollIndicators()
         }
         .appleSoftScrollEdges()
         .frame(width: Self.panelWidth, height: clampedHeight)
@@ -197,7 +198,9 @@ struct ProviderDetailPanelView: View {
                         .compactMap { $0 }
                         .filter { !$0.isEmpty }
                     var unique: [String] = []
-                    for part in parts where !unique.contains(where: { $0.caseInsensitiveCompare(part) == .orderedSame }) {
+                    for part in parts
+                    where part.caseInsensitiveCompare(displayName) != .orderedSame
+                        && !unique.contains(where: { $0.caseInsensitiveCompare(part) == .orderedSame }) {
                         unique.append(part)
                     }
                     return unique.isEmpty ? nil : unique.joined(separator: " · ")

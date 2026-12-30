@@ -217,4 +217,32 @@ public struct ProviderAccountGroup: Identifiable, Equatable, Sendable {
             status: .error("No account snapshots available.")
         )
     }
+
+    /// The group filtered down to the accounts displayed when the user hides errored
+    /// providers.
+    ///
+    /// The user's selected account stays visible (clearly marked errored) while its
+    /// fetch fails temporarily, instead of silently handing its place to a healthy
+    /// sibling. A group with no healthy account stays fully hidden, matching the
+    /// previous behavior for unavailable providers.
+    public func displayedGroup(
+        hidingErrors: Bool,
+        preferredAccountKey: String?
+    ) -> ProviderAccountGroup {
+        guard hidingErrors else { return self }
+        guard accounts.contains(where: { !$0.status.isError }) else {
+            return ProviderAccountGroup(providerID: providerID, accounts: [])
+        }
+
+        let trimmedKey = preferredAccountKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmedKey.isEmpty else {
+            return ProviderAccountGroup(providerID: providerID, accounts: accounts.filter { !$0.status.isError })
+        }
+        let shown = accounts.filter { account in
+            !account.status.isError ||
+                account.snapshotKey.caseInsensitiveCompare(trimmedKey) == .orderedSame ||
+                (account.accountKey?.caseInsensitiveCompare(trimmedKey) == .orderedSame)
+        }
+        return ProviderAccountGroup(providerID: providerID, accounts: shown)
+    }
 }

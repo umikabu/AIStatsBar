@@ -22,13 +22,19 @@ public struct ConversationCostService: Sendable {
 
     public func fetchConversations(
         for providerID: ProviderID,
-        costSnapshot: ProviderCostSnapshot?
+        costSnapshot: ProviderCostSnapshot?,
+        additionalClaudeProjectsDirectories: [URL] = [],
+        additionalCodexDirectories: [URL] = []
     ) async -> [ConversationCostSummary] {
         if providerID == .antigravity {
             return scanAntigravityConversations(costSnapshot: costSnapshot)
         }
 
-        return await usageScanner.conversations(for: providerID)
+        return await usageScanner.conversations(
+            for: providerID,
+            additionalClaudeProjectsDirectories: additionalClaudeProjectsDirectories,
+            additionalCodexDirectories: additionalCodexDirectories
+        )
     }
 
     // MARK: - Antigravity Scanner
@@ -332,7 +338,7 @@ public struct ConversationCostService: Sendable {
         )
     }
 
-    private static func cleanPromptTitle(_ rawContent: String) -> String? {
+    static func cleanPromptTitle(_ rawContent: String) -> String? {
         guard !rawContent.contains("<CONTEXT_SUMMARY>") else {
             return nil
         }

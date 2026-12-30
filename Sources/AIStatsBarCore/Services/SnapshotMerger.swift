@@ -155,7 +155,8 @@ public enum SnapshotMerger {
             accountKey: winner.accountKey ?? loser.accountKey,
             accountLabel: winner.accountLabel ?? loser.accountLabel,
             accountSourceKind: winner.accountSourceKind != .primary ? winner.accountSourceKind : loser.accountSourceKind,
-            isActiveAccount: winner.isActiveAccount || loser.isActiveAccount
+            isActiveAccount: winner.isActiveAccount || loser.isActiveAccount,
+            reportedCostSnapshot: winner.reportedCostSnapshot ?? loser.reportedCostSnapshot
         )
     }
 

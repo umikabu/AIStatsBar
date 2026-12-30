@@ -650,6 +650,140 @@ final class MultiAccountTests: XCTestCase {
         XCTAssertEqual(cleared.rateWindows.count, 1)
     }
 
+    func testApplyingAccountTagsTitlesCustomAccountsByUserTag() {
+        // Two Z.AI API-key accounts whose config names are generated placeholders.
+        // The user's real account names live in account tags, and every surface where
+        // one account stands in for its provider (filter tabs, pin picker, detail
+        // headers) reads `displayName`, so the tag must become the display name.
+        let zaiLite = ProviderQuotaSnapshot(
+            providerID: .zai,
+            displayName: "Z.AI (GLM Coding Plan)",
+            planName: "Lite",
+            source: "api key",
+            rateWindows: [RateWindow(id: "z-lite-5h", title: "5-hour Tokens", usedPercent: 0, windowMinutes: 300)],
+            status: .ok,
+            accountKey: "custom:11111111-1111-4111-8111-111111111111",
+            accountLabel: "Z.AI (GLM Coding Plan)",
+            accountSourceKind: .customKeychain
+        )
+        let zaiPro = ProviderQuotaSnapshot(
+            providerID: .zai,
+            displayName: "Z.AI (Account 2)",
+            planName: "Pro",
+            source: "api key",
+            rateWindows: [RateWindow(id: "z-pro-5h", title: "5-hour Tokens", usedPercent: 4, windowMinutes: 300)],
+            status: .ok,
+            accountKey: "custom:22222222-2222-4222-8222-222222222222",
+            accountLabel: "Z.AI (Account 2)",
+            accountSourceKind: .customKeychain
+        )
+
+        let tagged = ProviderQuotaSnapshot.applyingAccountTags(
+            [zaiLite, zaiPro],
+            tagsBySnapshotKey: [
+                "zai#custom:11111111-1111-4111-8111-111111111111": "Z.AI Lite",
+                "zai#custom:22222222-2222-4222-8222-222222222222": "Z.AI Pro"
+            ]
+        )
+
+        XCTAssertEqual(tagged[0].displayName, "Z.AI Lite")
+        XCTAssertEqual(tagged[0].accountLabel, "Z.AI Lite")
+        XCTAssertEqual(tagged[1].displayName, "Z.AI Pro")
+        XCTAssertEqual(tagged[1].accountLabel, "Z.AI Pro")
+        XCTAssertEqual(tagged[1].planName, "Pro")
+        XCTAssertEqual(tagged[1].accountKey, "custom:22222222-2222-4222-8222-222222222222")
+
+        // Without a tag the config name stays a sensible stand-in title.
+        let untagged = ProviderQuotaSnapshot.applyingAccountTags(
+            [zaiLite, zaiPro],
+            tagsBySnapshotKey: [:]
+        )
+        XCTAssertEqual(untagged[0].displayName, "Z.AI (GLM Coding Plan)")
+        XCTAssertEqual(untagged[1].displayName, "Z.AI (Account 2)")
+
+        // Built-in and CLI-profile accounts keep their provider display name even
+        // when tagged, so their filter tabs never change.
+        let claudeWork = ProviderQuotaSnapshot(
+            providerID: .claude,
+            displayName: "Claude",
+            source: "oauth",
+            status: .ok,
+            accountKey: "profile:11111111-1111-1111-1111-111111111111",
+            accountLabel: "Initial Work",
+            accountSourceKind: .managedCLIProfile
+        )
+        let claudeTagged = ProviderQuotaSnapshot.applyingAccountTags(
+            [claudeWork],
+            tagsBySnapshotKey: ["claude#profile:11111111-1111-1111-1111-111111111111": "Work"]
+        )
+        XCTAssertEqual(claudeTagged[0].accountLabel, "Work")
+        XCTAssertEqual(claudeTagged[0].displayName, "Claude")
+    }
+
+    func testDisplayedGroupRetainsSelectedAccountWhileItsFetchFails() {
+        // Two Z.AI API-key accounts with the Pro one selected. While the Pro fetch
+        // fails temporarily, the selected account must stay visible (marked errored)
+        // instead of silently handing the provider's card and tab over to Lite.
+        let zaiLite = ProviderQuotaSnapshot(
+            providerID: .zai,
+            displayName: "Z.AI Lite",
+            planName: "Lite",
+            source: "api key",
+            rateWindows: [RateWindow(id: "z-lite-5h", title: "5-hour Tokens", usedPercent: 0, windowMinutes: 300)],
+            status: .ok,
+            accountKey: "custom:11111111-1111-4111-8111-111111111111",
+            accountLabel: "Z.AI Lite",
+            accountSourceKind: .customKeychain
+        )
+        let zaiProErrored = ProviderQuotaSnapshot(
+            providerID: .zai,
+            displayName: "Z.AI Pro",
+            planName: "Pro",
+            source: "api key",
+            status: .error("HTTP 429"),
+            accountKey: "custom:22222222-2222-4222-8222-222222222222",
+            accountLabel: "Z.AI Pro",
+            accountSourceKind: .customKeychain
+        )
+        let selectedKey = "zai#custom:22222222-2222-4222-8222-222222222222"
+        let group = ProviderAccountGroup(providerID: .zai, accounts: [zaiLite, zaiProErrored])
+
+        let shown = group.displayedGroup(hidingErrors: true, preferredAccountKey: selectedKey)
+        XCTAssertEqual(shown.accounts.count, 2)
+        let representative = shown.selectedSnapshot(preferredAccountKey: selectedKey)
+        XCTAssertEqual(representative.accountKey, "custom:22222222-2222-4222-8222-222222222222")
+        XCTAssertTrue(representative.status.isError)
+
+        // Without a stored selection the errored account stays hidden, as before.
+        let unselected = group.displayedGroup(hidingErrors: true, preferredAccountKey: nil)
+        XCTAssertEqual(unselected.accounts.count, 1)
+        XCTAssertEqual(unselected.accounts[0].accountKey, "custom:11111111-1111-4111-8111-111111111111")
+
+        // A provider whose accounts are all errored stays fully hidden.
+        let liteErrored = ProviderQuotaSnapshot(
+            providerID: .zai,
+            displayName: "Z.AI Lite",
+            source: "api key",
+            status: .error("HTTP 500"),
+            accountKey: "custom:11111111-1111-4111-8111-111111111111",
+            accountLabel: "Z.AI Lite",
+            accountSourceKind: .customKeychain
+        )
+        let allErrored = ProviderAccountGroup(providerID: .zai, accounts: [liteErrored, zaiProErrored])
+        XCTAssertTrue(allErrored.displayedGroup(hidingErrors: true, preferredAccountKey: selectedKey).accounts.isEmpty)
+
+        // Raw account keys ("custom:<uuid>") select the same account as full snapshot keys.
+        let rawKeyShown = group.displayedGroup(hidingErrors: true, preferredAccountKey: "custom:22222222-2222-4222-8222-222222222222")
+        XCTAssertEqual(rawKeyShown.accounts.count, 2)
+        XCTAssertEqual(
+            rawKeyShown.selectedSnapshot(preferredAccountKey: "custom:22222222-2222-4222-8222-222222222222").accountKey,
+            "custom:22222222-2222-4222-8222-222222222222"
+        )
+
+        // With hiding disabled every account stays visible.
+        XCTAssertEqual(group.displayedGroup(hidingErrors: false, preferredAccountKey: nil).accounts.count, 2)
+    }
+
     func testManagedAccountProfileWithLabelPreservesFields() {
         let created = Date(timeIntervalSince1970: 1_700_000_000)
         let id = UUID()

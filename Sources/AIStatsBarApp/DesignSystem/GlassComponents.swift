@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import AIStatsBarCore
 
@@ -429,10 +430,91 @@ extension View {
         }
     }
 
+    /// Enforces overlay scrollbars on the enclosing `NSScrollView` so scrollable and non-scrollable
+    /// views keep identical content widths even when macOS prefers legacy space-reserving scrollbars.
+    /// Attach to content inside a `ScrollView` so it configures the enclosing `NSScrollView`.
+    func appleOverlayScrollIndicators() -> some View {
+        self.background(OverlayScrollIndicatorConfigurator())
+    }
+
     /// Floating side panel container styling.
     /// On macOS 26+, pairs hosting NSGlassEffectView with a subtle adaptive scrim and sets `isInsideGlassPanel`.
     func sidePanelSurface(cornerRadius: CGFloat = DS.Radius.panel) -> some View {
         modifier(SidePanelSurfaceModifier(cornerRadius: cornerRadius))
+    }
+}
+
+private final class ScrollerStyleObserverBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var token: NSObjectProtocol?
+
+    func setIfNil(_ factory: () -> NSObjectProtocol) {
+        lock.lock()
+        defer { lock.unlock() }
+        if token == nil {
+            token = factory()
+        }
+    }
+
+    deinit {
+        lock.lock()
+        let current = token
+        token = nil
+        lock.unlock()
+        if let current {
+            NotificationCenter.default.removeObserver(current)
+        }
+    }
+}
+
+private struct OverlayScrollIndicatorConfigurator: NSViewRepresentable {
+    final class OverlayScrollerView: NSView {
+        private let observerBox = ScrollerStyleObserverBox()
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+            observerBox.setIfNil {
+                NotificationCenter.default.addObserver(
+                    forName: NSScroller.preferredScrollerStyleDidChangeNotification,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        self?.apply()
+                    }
+                }
+            }
+        }
+
+        override func layout() {
+            super.layout()
+            apply()
+        }
+
+        func apply() {
+            var cursor = superview
+            while let view = cursor {
+                if let scrollView = view as? NSScrollView {
+                    if scrollView.scrollerStyle != .overlay {
+                        scrollView.scrollerStyle = .overlay
+                    }
+                    if !scrollView.autohidesScrollers {
+                        scrollView.autohidesScrollers = true
+                    }
+                    break
+                }
+                cursor = view.superview
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> OverlayScrollerView {
+        OverlayScrollerView()
+    }
+
+    func updateNSView(_ nsView: OverlayScrollerView, context: Context) {
+        nsView.apply()
     }
 }
 

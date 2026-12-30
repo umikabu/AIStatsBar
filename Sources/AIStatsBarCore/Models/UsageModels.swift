@@ -348,6 +348,7 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
     public let accountLabel: String?
     public let accountSourceKind: AccountSourceKind
     public let isActiveAccount: Bool
+    public let reportedCostSnapshot: ProviderCostSnapshot?
 
     enum CodingKeys: String, CodingKey {
         case providerID
@@ -367,6 +368,7 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
         case accountLabel
         case accountSourceKind
         case isActiveAccount
+        case reportedCostSnapshot
     }
 
     public init(
@@ -386,7 +388,8 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
         accountKey: String? = nil,
         accountLabel: String? = nil,
         accountSourceKind: AccountSourceKind = .primary,
-        isActiveAccount: Bool = false
+        isActiveAccount: Bool = false,
+        reportedCostSnapshot: ProviderCostSnapshot? = nil
     ) {
         self.providerID = providerID
         self.displayName = displayName ?? providerID.displayName
@@ -407,6 +410,7 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
         self.accountLabel = (trimmedLabel?.isEmpty == false) ? trimmedLabel : nil
         self.accountSourceKind = accountSourceKind
         self.isActiveAccount = isActiveAccount
+        self.reportedCostSnapshot = reportedCostSnapshot
     }
 
     public init(from decoder: Decoder) throws {
@@ -428,6 +432,7 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
         let accountLabel = try container.decodeIfPresent(String.self, forKey: .accountLabel)
         let accountSourceKind = try container.decodeIfPresent(AccountSourceKind.self, forKey: .accountSourceKind) ?? .primary
         let isActiveAccount = try container.decodeIfPresent(Bool.self, forKey: .isActiveAccount) ?? false
+        let reportedCostSnapshot = try container.decodeIfPresent(ProviderCostSnapshot.self, forKey: .reportedCostSnapshot)
 
         self.init(
             providerID: providerID,
@@ -446,7 +451,8 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
             accountKey: accountKey,
             accountLabel: accountLabel,
             accountSourceKind: accountSourceKind,
-            isActiveAccount: isActiveAccount
+            isActiveAccount: isActiveAccount,
+            reportedCostSnapshot: reportedCostSnapshot
         )
     }
 
@@ -521,7 +527,31 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
             accountKey: accountKey,
             accountLabel: newLabel,
             accountSourceKind: accountSourceKind,
-            isActiveAccount: isActiveAccount
+            isActiveAccount: isActiveAccount,
+            reportedCostSnapshot: reportedCostSnapshot
+        )
+    }
+
+    public func withDisplayName(_ newDisplayName: String) -> ProviderQuotaSnapshot {
+        ProviderQuotaSnapshot(
+            providerID: providerID,
+            displayName: newDisplayName,
+            accountEmail: accountEmail,
+            accountOrganization: accountOrganization,
+            planName: planName,
+            source: source,
+            rateWindows: rateWindows,
+            details: details,
+            paceSummary: paceSummary,
+            resetCreditsCount: resetCreditsCount,
+            resetCreditsExpiresAt: resetCreditsExpiresAt,
+            updatedAt: updatedAt,
+            status: status,
+            accountKey: accountKey,
+            accountLabel: accountLabel,
+            accountSourceKind: accountSourceKind,
+            isActiveAccount: isActiveAccount,
+            reportedCostSnapshot: reportedCostSnapshot
         )
     }
 
@@ -543,7 +573,8 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
             accountKey: accountKey,
             accountLabel: accountLabel,
             accountSourceKind: accountSourceKind,
-            isActiveAccount: isActiveAccount
+            isActiveAccount: isActiveAccount,
+            reportedCostSnapshot: reportedCostSnapshot
         )
     }
 
@@ -586,6 +617,13 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
     }
 
     /// Applies user-configured account tags onto matching snapshots immutably.
+    ///
+    /// API-key accounts (`customKeychain`) carry generated config names such as
+    /// "Z.AI (Account 2)"; their user tag is the account's real name, so it also
+    /// becomes the snapshot's display name — the title every stand-in surface
+    /// (filter tabs, provider pin picker, detail headers) reads. Built-in and
+    /// CLI-profile accounts keep their provider display name so their tabs
+    /// stay stable.
     public static func applyingAccountTags(
         _ snapshots: [ProviderQuotaSnapshot],
         tagsBySnapshotKey: [String: String]
@@ -608,7 +646,11 @@ public struct ProviderQuotaSnapshot: Identifiable, Equatable, Codable, Sendable 
             ) else {
                 return snapshot
             }
-            return snapshot.withAccountLabel(customTag)
+            let tagged = snapshot.withAccountLabel(customTag)
+            if snapshot.accountSourceKind == .customKeychain {
+                return tagged.withDisplayName(customTag)
+            }
+            return tagged
         }
     }
 

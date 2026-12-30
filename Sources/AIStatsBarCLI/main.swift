@@ -27,7 +27,11 @@ do {
 
     for snapshot in merged {
         let planPart = snapshot.planName.map { " [\($0)]" } ?? ""
-        let labelPart = snapshot.accountLabel.map { " {\($0)}" } ?? ""
+        let labelPart = snapshot.accountLabel
+            .flatMap { label -> String? in
+                guard label.caseInsensitiveCompare(snapshot.displayName) != .orderedSame else { return nil }
+                return " {\(label)}"
+            } ?? ""
         let accountPart = snapshot.accountEmail.map { " (\($0))" } ?? ""
         print("\n[\(snapshot.displayName)]\(planPart)\(labelPart)\(accountPart) source=\(snapshot.source)")
 

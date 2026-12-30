@@ -52,12 +52,14 @@ private struct PopoverCardsHeightPreferenceKey: PreferenceKey {
 }
 
 private struct PopoverSubViewHeightPreferenceKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
+    static let defaultValue: [PopoverDestination: CGFloat] = [:]
 
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        let next = nextValue()
-        if next > 0 {
-            value = next
+    static func reduce(
+        value: inout [PopoverDestination: CGFloat],
+        nextValue: () -> [PopoverDestination: CGFloat]
+    ) {
+        for (destination, height) in nextValue() where height > 0 {
+            value[destination] = height
         }
     }
 }
@@ -78,18 +80,7 @@ struct MenuBarPopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             headerBar
-
-            switch store.activeDestination {
-            case .quotas:
-                mainContent
-            case .addAccount:
-                scrollableSubView(title: "Add Account", AddAccountView(store: store))
-            case .addProvider:
-                scrollableSubView(title: "Manage Providers", AddProviderView(store: store))
-            case .settings:
-                scrollableSubView(title: "Settings", SettingsView(store: store))
-            }
-
+            destinationContent
             AppleDivider()
             developerSignatureFooter
         }
@@ -97,12 +88,8 @@ struct MenuBarPopoverView: View {
         .fixedSize(horizontal: false, vertical: true)
         .coordinateSpace(name: "popoverRoot")
         .background(
-            WindowAccessorView { window in
-                detailPanelController.attach(parentWindow: window)
-                let nextScreenHeight = window?.screen?.visibleFrame.height ?? NSScreen.main?.visibleFrame.height ?? 900
-                if abs(screenVisibleHeight - nextScreenHeight) > 0.5 {
-                    screenVisibleHeight = nextScreenHeight
-                }
+            WindowAccessorView(anchorsTopEdgeOnResize: shouldAnchorTopEdgeOnResize) { window in
+                handleWindowChange(window)
             }
         )
         .onPreferenceChange(CardFramePreferenceKey.self) { frames in
@@ -123,12 +110,8 @@ struct MenuBarPopoverView: View {
                 measuredCardsHeight = height
             }
         }
-        .onPreferenceChange(PopoverSubViewHeightPreferenceKey.self) { height in
-            guard height > 1, store.activeDestination != .quotas else { return }
-            let current = measuredSubViewHeights[store.activeDestination] ?? 0
-            if abs(current - height) > 0.5 {
-                measuredSubViewHeights[store.activeDestination] = height
-            }
+        .onPreferenceChange(PopoverSubViewHeightPreferenceKey.self) { heights in
+            applyMeasuredSubViewHeights(heights)
         }
         .onChange(of: store.activeDestination) { _, destination in
             if destination != .quotas {
@@ -137,42 +120,19 @@ struct MenuBarPopoverView: View {
         }
         .onChange(of: store.selectedFilter) { _, _ in
             detailPanelController.updateServiceStatusCardFrame(nil)
-            detailPanelController.pruneIfHidden(
-                visibleIDs: store.visibleProviderGroups.map(\.providerID),
-                showsMCPCard: store.hasAnyMCPSurface,
-                showsSourceControlCard: store.hasAnySourceControlSurface,
-                activeServiceStatusFilterID: activeProviderFilterID
-            )
+            pruneDetailPanelIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { _ in
-            if let height = detailPanelController.currentScreenVisibleHeight,
-               abs(screenVisibleHeight - height) > 0.5 {
-                screenVisibleHeight = height
-            }
+            syncScreenVisibleHeight(detailPanelController.currentScreenVisibleHeight)
         }
         .onChange(of: store.visibleProviderGroups.map(\.providerID)) { _, visibleIDs in
-            detailPanelController.pruneIfHidden(
-                visibleIDs: visibleIDs,
-                showsMCPCard: store.hasAnyMCPSurface,
-                showsSourceControlCard: store.hasAnySourceControlSurface,
-                activeServiceStatusFilterID: activeProviderFilterID
-            )
+            pruneDetailPanelIfNeeded(visibleIDs: visibleIDs)
         }
         .onChange(of: store.hasAnyMCPSurface) { _, hasMCP in
-            detailPanelController.pruneIfHidden(
-                visibleIDs: store.visibleProviderGroups.map(\.providerID),
-                showsMCPCard: hasMCP,
-                showsSourceControlCard: store.hasAnySourceControlSurface,
-                activeServiceStatusFilterID: activeProviderFilterID
-            )
+            pruneDetailPanelIfNeeded(showsMCPCard: hasMCP)
         }
         .onChange(of: store.hasAnySourceControlSurface) { _, hasSC in
-            detailPanelController.pruneIfHidden(
-                visibleIDs: store.visibleProviderGroups.map(\.providerID),
-                showsMCPCard: store.hasAnyMCPSurface,
-                showsSourceControlCard: hasSC,
-                activeServiceStatusFilterID: activeProviderFilterID
-            )
+            pruneDetailPanelIfNeeded(showsSourceControlCard: hasSC)
         }
         .onChange(of: store.showsMCPCard) { _, showsStandaloneMCP in
             if !showsStandaloneMCP {
@@ -185,29 +145,86 @@ struct MenuBarPopoverView: View {
             }
         }
         .onAppear {
-            store.setPopoverOpen(true)
-            if let height = detailPanelController.currentScreenVisibleHeight,
-               abs(screenVisibleHeight - height) > 0.5 {
-                screenVisibleHeight = height
-            }
-            if store.pendingSignIn != nil {
-                store.activeDestination = .addAccount
-            } else {
-                store.activeDestination = .quotas
-            }
-            store.start()
-            Task {
-                await store.refreshSessionContexts()
-                await store.refreshMCPUsage()
-                await store.refreshSourceControl()
-                if store.refreshOnPopoverOpen {
-                    await store.refresh()
-                }
-            }
+            handlePopoverAppear()
         }
         .onDisappear {
             store.setPopoverOpen(false)
             detailPanelController.dismissImmediately()
+        }
+    }
+
+    private var destinationContent: some View {
+        ZStack(alignment: .top) {
+            switch store.activeDestination {
+            case .quotas:
+                mainContent
+            case .addAccount:
+                scrollableSubView(for: .addAccount, title: "Add Account", AddAccountView(store: store))
+            case .addProvider:
+                scrollableSubView(for: .addProvider, title: "Manage Providers", AddProviderView(store: store))
+            case .settings:
+                scrollableSubView(for: .settings, title: "Settings", SettingsView(store: store))
+            }
+        }
+    }
+
+    private var shouldAnchorTopEdgeOnResize: Bool {
+#if DEBUG
+        !store.isShowcaseMode
+#else
+        true
+#endif
+    }
+
+    private func handleWindowChange(_ window: NSWindow?) {
+        detailPanelController.attach(parentWindow: window)
+        let nextScreenHeight = window?.screen?.visibleFrame.height ?? NSScreen.main?.visibleFrame.height ?? 900
+        syncScreenVisibleHeight(nextScreenHeight)
+    }
+
+    private func syncScreenVisibleHeight(_ candidateHeight: CGFloat?) {
+        guard let candidateHeight, abs(screenVisibleHeight - candidateHeight) > 0.5 else { return }
+        screenVisibleHeight = candidateHeight
+    }
+
+    private func applyMeasuredSubViewHeights(_ heights: [PopoverDestination: CGFloat]) {
+        for (destination, height) in heights where height > 1 && destination != .quotas {
+            let current = measuredSubViewHeights[destination] ?? 0
+            if abs(current - height) > 0.5 {
+                measuredSubViewHeights[destination] = height
+            }
+        }
+    }
+
+    private func pruneDetailPanelIfNeeded(
+        visibleIDs: [ProviderID]? = nil,
+        showsMCPCard: Bool? = nil,
+        showsSourceControlCard: Bool? = nil
+    ) {
+        detailPanelController.pruneIfHidden(
+            visibleIDs: visibleIDs ?? store.visibleProviderGroups.map(\.providerID),
+            showsMCPCard: showsMCPCard ?? store.hasAnyMCPSurface,
+            showsSourceControlCard: showsSourceControlCard ?? store.hasAnySourceControlSurface,
+            activeServiceStatusFilterID: activeProviderFilterID
+        )
+    }
+
+    private func handlePopoverAppear() {
+        store.setPopoverOpen(true)
+        syncScreenVisibleHeight(detailPanelController.currentScreenVisibleHeight)
+        if store.pendingSignIn != nil {
+            store.activeDestination = .addAccount
+        } else {
+            store.activeDestination = .quotas
+        }
+        store.start()
+        Task {
+            await store.refreshSessionContexts()
+            await store.refreshMCPUsage()
+            await store.refreshSourceControl()
+            if store.refreshOnPopoverOpen {
+                await store.refresh()
+            }
         }
     }
 
@@ -360,9 +377,10 @@ struct MenuBarPopoverView: View {
                                 )
                             }
                         )
+                        .appleOverlayScrollIndicators()
                 }
                 .appleSoftScrollEdges()
-                .scrollIndicators(measuredCardsHeight > maxCardsScrollHeight ? .visible : .hidden)
+                .scrollIndicators(measuredCardsHeight > maxCardsScrollHeight ? .automatic : .hidden)
                 .frame(height: min(maxCardsScrollHeight, max(120, measuredCardsHeight)))
             }
         }
@@ -377,8 +395,12 @@ struct MenuBarPopoverView: View {
         max(280, screenVisibleHeight - 174)
     }
 
-    private func scrollableSubView<Content: View>(title: String, _ content: Content) -> some View {
-        let subViewHeight = measuredSubViewHeights[store.activeDestination] ?? 420
+    private func scrollableSubView<Content: View>(
+        for destination: PopoverDestination,
+        title: String,
+        _ content: Content
+    ) -> some View {
+        let subViewHeight = measuredSubViewHeights[destination] ?? 420
 
         return VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -429,13 +451,14 @@ struct MenuBarPopoverView: View {
                         GeometryReader { proxy in
                             Color.clear.preference(
                                 key: PopoverSubViewHeightPreferenceKey.self,
-                                value: proxy.size.height
+                                value: [destination: proxy.size.height]
                             )
                         }
                     )
+                    .appleOverlayScrollIndicators()
             }
             .appleSoftScrollEdges()
-            .scrollIndicators(subViewHeight > maxSubViewScrollHeight ? .visible : .hidden)
+            .scrollIndicators(subViewHeight > maxSubViewScrollHeight ? .automatic : .hidden)
             .frame(height: min(maxSubViewScrollHeight, max(180, subViewHeight)))
         }
     }

@@ -3,7 +3,16 @@
 All notable changes to **AIStatsBar** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.1] - 2026-12-30
+
+### Added
+- **Full provider cost coverage:** `LocalUsageCostScanner` now scans **Antigravity** transcripts (splitting spend between the **Gemini** and **Claude & GPT** pools), separates Claude-routed third-party models (**Z.AI** GLM, DeepSeek, Moonshot, MiniMax) from Claude's totals onto their own provider cards, scans **Gemini CLI** sessions and managed `CLAUDE_CONFIG_DIR` / `CODEX_HOME` profiles, surfaces API-reported spend for **OpenRouter**, and displays `$0.00 (30d)` on healthy provider cards without recent local usage.
+
+### Fixed
+- **Consistent popover card widths:** Enforced overlay scrollbars across the popover, side panel, and provider list so scrollable views (such as the **All** tab and **Settings**) no longer reserve a 17 pt scrollbar track that made cards narrower than single-provider tabs.
+- **Popover top anchoring when switching views:** Switching between the All tab, single-provider tabs, Add Account, Manage Providers, and Settings now keeps the menu bar popover pinned beneath the menu bar at the new screen's height instead of clipping vertically or drifting downward. Packaged builds now link against the active macOS SDK so macOS 26+ Liquid Glass window chrome and native resizing remain enabled, while macOS 14–15 and compatibility builds keep the popover top-anchored during layout changes.
+- **Account tags on stand-in surfaces:** Wherever one account stands in for its provider — the provider filter tab, the pinned-provider picker, the detail panel header, and single-account cards — a custom API-key or OAuth account now shows its user tag ("Z.AI Pro") instead of a generated config name ("Z.AI (Account 2)"). Untagged accounts keep the configured name, built-in provider tabs are unchanged, and the detail panel and the card header no longer repeat the tag beside the new title.
+- **No silent account swap while a fetch fails:** While its quota fetch fails, the selected account stays visible instead of silently switching to a healthy sibling — marked as errored on the provider card and tab, and still named in the pinned-provider picker. A provider whose accounts all fail stays hidden and is never offered as a pin, and the unavailable-provider count only counts accounts that are actually hidden.
 
 ## [1.1.0] - 2026-12-27
 

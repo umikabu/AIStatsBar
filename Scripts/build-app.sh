@@ -42,10 +42,17 @@ trap cleanup EXIT
 cd "${PROJECT_ROOT}"
 
 echo "Building ${EXECUTABLE_NAME} & ${CLI_EXECUTABLE_NAME} (release)..."
-swift build -c release -Xswiftc -Osize -Xlinker -dead_strip --product "${EXECUTABLE_NAME}"
-swift build -c release -Xswiftc -Osize -Xlinker -dead_strip --product "${CLI_EXECUTABLE_NAME}"
+# Swift 6.4 swiftbuild invokes clang without SDKROOT/isysroot, stamping LC_BUILD_VERSION.sdk as 14.0
+# instead of the active macOS SDK and disabling macOS 26+ Liquid Glass and native popover resizing.
+MACOS_SDK_PATH="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
+SDK_LINK_FLAGS=()
+if [[ -n "${MACOS_SDK_PATH}" ]]; then
+    SDK_LINK_FLAGS=(-Xswiftc -Xclang-linker -Xswiftc -isysroot -Xswiftc -Xclang-linker -Xswiftc "${MACOS_SDK_PATH}")
+fi
+swift build -c release -Xswiftc -Osize -Xlinker -dead_strip ${SDK_LINK_FLAGS[@]+"${SDK_LINK_FLAGS[@]}"} --product "${EXECUTABLE_NAME}"
+swift build -c release -Xswiftc -Osize -Xlinker -dead_strip ${SDK_LINK_FLAGS[@]+"${SDK_LINK_FLAGS[@]}"} --product "${CLI_EXECUTABLE_NAME}"
 
-BIN_DIR="$(swift build -c release --show-bin-path)"
+BIN_DIR="$(swift build -c release ${SDK_LINK_FLAGS[@]+"${SDK_LINK_FLAGS[@]}"} --show-bin-path)"
 BUILT_BINARY="${BIN_DIR}/${EXECUTABLE_NAME}"
 BUILT_CLI="${BIN_DIR}/${CLI_EXECUTABLE_NAME}"
 

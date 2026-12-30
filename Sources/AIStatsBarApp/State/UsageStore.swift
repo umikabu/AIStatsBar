@@ -1078,7 +1078,7 @@ public final class UsageStore {
     }
 
     public func costSnapshot(for providerID: ProviderID) -> ProviderCostSnapshot? {
-        costSnapshotsByProvider[providerID]
+        costSnapshotsByProvider[providerID] ?? selectedSnapshot(for: providerID)?.reportedCostSnapshot
     }
 
     public func conversations(for providerID: ProviderID) -> [ConversationCostSummary] {
@@ -1103,8 +1103,15 @@ public final class UsageStore {
 
         let service = conversationCostService
         let snapshot = costSnapshot(for: providerID)
+        let extraClaudeDirs = managedClaudeProjectsDirectories
+        let extraCodexDirs = managedCodexSessionDirectories
         let loaded = await Task.detached(priority: .utility) {
-            await service.fetchConversations(for: providerID, costSnapshot: snapshot)
+            await service.fetchConversations(
+                for: providerID,
+                costSnapshot: snapshot,
+                additionalClaudeProjectsDirectories: extraClaudeDirs,
+                additionalCodexDirectories: extraCodexDirs
+            )
         }.value
 
         conversationsByProvider[providerID] = loaded
@@ -1119,13 +1126,37 @@ public final class UsageStore {
         isLoadingCosts = true
         defer { isLoadingCosts = false }
 
-        let mapped = Dictionary(
-            uniqueKeysWithValues: await usageCostScanner.costSnapshots().map { ($0.providerID, $0) }
+        let scanned = await usageCostScanner.costSnapshots(
+            additionalClaudeProjectsDirectories: managedClaudeProjectsDirectories,
+            additionalCodexDirectories: managedCodexSessionDirectories
         )
+        let mapped = Dictionary(uniqueKeysWithValues: scanned.map { ($0.providerID, $0) })
         if costSnapshotsByProvider != mapped {
             costSnapshotsByProvider = mapped
         }
         freshConversationProviders.removeAll()
+    }
+
+    private var managedClaudeProjectsDirectories: [URL] {
+        managedAccountProfiles.compactMap { profile in
+            guard profile.kind == .claudeConfigDir else { return nil }
+            let path = profile.normalizedDirectoryPath
+            guard !path.isEmpty else { return nil }
+            return URL(fileURLWithPath: path, isDirectory: true)
+                .appendingPathComponent("projects", isDirectory: true)
+        }
+    }
+
+    private var managedCodexSessionDirectories: [URL] {
+        managedAccountProfiles.flatMap { profile -> [URL] in
+            guard profile.kind == .codexHome else { return [] }
+            let path = profile.normalizedDirectoryPath
+            guard !path.isEmpty else { return [] }
+            let base = URL(fileURLWithPath: path, isDirectory: true)
+            return ["sessions", "archived_sessions"].map {
+                base.appendingPathComponent($0, isDirectory: true)
+            }
+        }
     }
 
     public func serviceStatus(for providerID: ProviderID) -> ProviderServiceStatus? {
@@ -1375,6 +1406,7 @@ public final class UsageStore {
 
     public func removeCustomProvider(id: UUID) {
         let removedExisting = customProviders.first(where: { $0.id == id })
+        var removedTitle: String?
         if let existing = removedExisting {
             do {
                 try secretStore.delete(forKey: existing.secretKey)
@@ -1383,6 +1415,11 @@ public final class UsageStore {
                 Self.logger.error("Failed to remove Keychain secret: \(error.localizedDescription, privacy: .public)")
             }
             let tagKey = "\(existing.providerID.rawValue)#custom:\(existing.id.uuidString)".lowercased()
+            removedTitle = customTag(
+                forSnapshotKey: tagKey,
+                providerID: existing.providerID,
+                sourceKind: .customKeychain
+            )
             if accountTagsByKey.removeValue(forKey: tagKey) != nil {
                 persistAccountTags()
             }
@@ -1404,7 +1441,7 @@ public final class UsageStore {
         snapshots = ProviderQuotaSnapshot.applyingAccountTags(rawSnapshots, tagsBySnapshotKey: accountTagsByKey)
 
         if let existing = removedExisting {
-            showTransientBanner("Removed \(existing.displayName)")
+            showTransientBanner("Removed \(removedTitle ?? existing.displayName)")
         }
         Task { [weak self] in
             await self?.refresh()
@@ -2650,7 +2687,7 @@ public final class UsageStore {
         if groups.isEmpty {
             candidates = costSnapshotsByProvider.values.filter { !disabledProviderIDs.contains($0.providerID) }
         } else {
-            candidates = groups.compactMap { costSnapshotsByProvider[$0.providerID] }
+            candidates = groups.compactMap { costSnapshot(for: $0.providerID) }
         }
         return AggregatedCostSummary.aggregate(candidates, referenceDate: now)
     }
@@ -2731,11 +2768,12 @@ public final class UsageStore {
 
     public var visibleProviderGroups: [ProviderAccountGroup] {
         let groups = SnapshotMerger.groupByProvider(enabledSnapshots).compactMap { group -> ProviderAccountGroup? in
-            let accounts = hideErroredProviders
-                ? group.accounts.filter { !$0.status.isError }
-                : group.accounts
-            guard !accounts.isEmpty else { return nil }
-            return ProviderAccountGroup(providerID: group.providerID, accounts: accounts)
+            let shown = group.displayedGroup(
+                hidingErrors: hideErroredProviders,
+                preferredAccountKey: selectedAccountKeyByProvider[group.providerID]
+            )
+            guard !shown.accounts.isEmpty else { return nil }
+            return shown
         }
 
         switch selectedFilter {
@@ -2783,21 +2821,26 @@ public final class UsageStore {
 
     public var filterProviders: [ProviderQuotaSnapshot] {
         SnapshotMerger.groupByProvider(enabledSnapshots).compactMap { group in
-            let filtered = hideErroredProviders
-                ? group.accounts.filter { !$0.status.isError }
-                : group.accounts
-            guard !filtered.isEmpty else { return nil }
-            let filteredGroup = ProviderAccountGroup(providerID: group.providerID, accounts: filtered)
+            let filteredGroup = group.displayedGroup(
+                hidingErrors: hideErroredProviders,
+                preferredAccountKey: selectedAccountKeyByProvider[group.providerID]
+            )
+            guard !filteredGroup.accounts.isEmpty else { return nil }
             return selectedSnapshot(for: filteredGroup)
         }
     }
 
+    /// Pinning follows the selected account, so an errored selection stays listed while a
+    /// healthy sibling exists. A provider whose accounts all fail is never offered, whether
+    /// or not errored providers are hidden.
     public var availablePinCandidates: [ProviderQuotaSnapshot] {
         SnapshotMerger.groupByProvider(enabledSnapshots).compactMap { group in
-            let healthy = group.accounts.filter { !$0.status.isError }
-            guard !healthy.isEmpty else { return nil }
-            let healthyGroup = ProviderAccountGroup(providerID: group.providerID, accounts: healthy)
-            return selectedSnapshot(for: healthyGroup)
+            let shownGroup = group.displayedGroup(
+                hidingErrors: true,
+                preferredAccountKey: selectedAccountKeyByProvider[group.providerID]
+            )
+            guard !shownGroup.accounts.isEmpty else { return nil }
+            return selectedSnapshot(for: shownGroup)
         }
     }
 
@@ -2857,7 +2900,21 @@ public final class UsageStore {
 
     public var hiddenErrorCount: Int {
         guard hideErroredProviders else { return 0 }
-        return enabledSnapshots.filter { $0.status.isError }.count
+        var count = 0
+        for group in SnapshotMerger.groupByProvider(enabledSnapshots) {
+            let shownKeys = Set(
+                group.displayedGroup(
+                    hidingErrors: true,
+                    preferredAccountKey: selectedAccountKeyByProvider[group.providerID]
+                )
+                .accounts
+                .map { $0.snapshotKey }
+            )
+            count += group.accounts.filter { account in
+                account.status.isError && !shownKeys.contains(account.snapshotKey)
+            }.count
+        }
+        return count
     }
 
     /// Resolved presentation model combining provider source, concentric ring percentages, and label text.

@@ -68,7 +68,7 @@
 
 ### Option 1: GitHub Releases (Recommended)
 
-Download `AIStatsBar-1.1.0-arm64.dmg` (or `.zip`) and verify against `SHA256SUMS.txt` on the [GitHub Releases](https://github.com/umikabu/AIStatsBar/releases/latest) page, then drag `AIStatsBar.app` into `/Applications`.
+Download `AIStatsBar-1.1.1-arm64.dmg` (or `.zip`) and verify against `SHA256SUMS.txt` on the [GitHub Releases](https://github.com/umikabu/AIStatsBar/releases/latest) page, then drag `AIStatsBar.app` into `/Applications`.
 
 > **Gatekeeper Note (Ad-Hoc / Unsigned Releases):** Until a `Developer ID Application` certificate and Apple Notarization are configured, macOS may show a first-launch Gatekeeper prompt on downloaded `.dmg`/`.zip` builds. Allow the app via **System Settings → Privacy & Security → Open Anyway**, or build locally from source below.
 
@@ -119,7 +119,7 @@ The cask lives in [umikabu/homebrew-tap](https://github.com/umikabu/homebrew-tap
 ## Developer Commands
 
 ```bash
-# Run unit tests (165 tests)
+# Run unit tests (178 tests)
 swift test
 
 # Build debug binaries
@@ -161,7 +161,7 @@ NOTARY_PROFILE="AC_NOTARY_PROFILE" \
 - **Maintenance Automation:** See [Docs/MAINTENANCE_PROMPT.md](Docs/MAINTENANCE_PROMPT.md) and `./Scripts/publish-catalog-update.sh` (`--mode catalog-only` or `--mode release`).
 - **Release Workflow Secrets (`.github/workflows/release.yml`):** Supports `DEVELOPER_ID_CERTIFICATE_P12`, `DEVELOPER_ID_CERTIFICATE_PASSWORD`, `DEVELOPER_ID_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`, and `HOMEBREW_TAP_TOKEN`.
 
-See [VERSION](VERSION) (`1.1.0`), [PROJECT_SPECS.md](PROJECT_SPECS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [LICENSE](LICENSE).
+See [VERSION](VERSION) (`1.1.1`), [PROJECT_SPECS.md](PROJECT_SPECS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [LICENSE](LICENSE).
 
 ---
 

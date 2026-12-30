@@ -177,7 +177,7 @@
         }
       }
     } catch (_) {
-      // Offline / rate-limited fallback keeps static v1.1.0 badge
+      // Offline / rate-limited fallback keeps static v1.1.1 badge
     }
   }
 

@@ -93,16 +93,21 @@ struct VisualEffectBlurView: NSViewRepresentable {
 }
 
 struct WindowAccessorView: NSViewRepresentable {
+    var anchorsTopEdgeOnResize: Bool = false
     let onWindowChange: (NSWindow?) -> Void
 
     func makeNSView(context: Context) -> WindowReportingView {
         let view = WindowReportingView()
+        view.anchorsTopEdgeOnResize = anchorsTopEdgeOnResize
         view.onWindowChange = onWindowChange
         return view
     }
 
     func updateNSView(_ nsView: WindowReportingView, context: Context) {
+        nsView.anchorsTopEdgeOnResize = anchorsTopEdgeOnResize
         nsView.onWindowChange = onWindowChange
+        nsView.refreshTopAnchorBehavior()
+        nsView.scheduleTopAnchorSyncIfNeeded()
         let targetWindow = nsView.window
         if nsView.lastReportedWindow !== targetWindow {
             nsView.lastReportedWindow = targetWindow
@@ -113,8 +118,12 @@ struct WindowAccessorView: NSViewRepresentable {
     }
 
     final class WindowReportingView: NSView {
+        var anchorsTopEdgeOnResize = false
         var onWindowChange: ((NSWindow?) -> Void)?
         weak var lastReportedWindow: NSWindow?
+        private let windowObserverBag = ObserverBag()
+        private weak var observedTopAnchorWindow: NSWindow?
+        private var isTopAnchorSyncScheduled = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -123,6 +132,71 @@ struct WindowAccessorView: NSViewRepresentable {
                 let targetWindow = window
                 Task { @MainActor [onWindowChange] in
                     onWindowChange?(targetWindow)
+                }
+            }
+            refreshTopAnchorBehavior()
+            scheduleTopAnchorSyncIfNeeded()
+        }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            scheduleTopAnchorSyncIfNeeded()
+        }
+
+        override func layout() {
+            super.layout()
+            scheduleTopAnchorSyncIfNeeded()
+        }
+
+        func refreshTopAnchorBehavior() {
+            guard anchorsTopEdgeOnResize, let window else {
+                observedTopAnchorWindow = nil
+                windowObserverBag.replace([])
+                return
+            }
+
+            if observedTopAnchorWindow !== window {
+                observedTopAnchorWindow = window
+                let center = NotificationCenter.default
+                let tokens = [
+                    NSWindow.didBecomeKeyNotification,
+                    NSWindow.didChangeScreenNotification
+                ].map { name in
+                    center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                        Task { @MainActor [weak self] in
+                            self?.scheduleTopAnchorSyncIfNeeded()
+                        }
+                    }
+                }
+                windowObserverBag.replace(tokens)
+            }
+        }
+
+        func scheduleTopAnchorSyncIfNeeded() {
+            guard anchorsTopEdgeOnResize, !isTopAnchorSyncScheduled else { return }
+            isTopAnchorSyncScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.isTopAnchorSyncScheduled = false
+                    guard self.anchorsTopEdgeOnResize,
+                          let window = self.window,
+                          window.isVisible else {
+                        return
+                    }
+
+                    let rootRectInWindow = self.convert(self.bounds, to: nil)
+                    guard let targetFrame = PopoverWindowFrameLayout.topAnchoredFrame(
+                        currentFrame: window.frame,
+                        contentLayoutRect: window.contentLayoutRect,
+                        rootViewRectInWindow: rootRectInWindow,
+                        visibleScreenFrame: window.screen?.visibleFrame
+                    ) else {
+                        return
+                    }
+
+                    window.setFrame(targetFrame, display: true, animate: false)
+                    window.invalidateShadow()
                 }
             }
         }
